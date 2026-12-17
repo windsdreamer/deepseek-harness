@@ -1,0 +1,117 @@
+.root {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--dsw-specific-sidebar-fill);
+  border-bottom: 1px solid var(--dsw-alias-border-l3);
+  color: var(--dsw-alias-label-primary);
+  scrollbar-width: none;
+}
+
+.root::-webkit-scrollbar {
+  display: none;
+}
+
+:global(html[data-platform='darwin']) .root {
+  padding-left: 84px;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  max-width: 240px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tab::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  left: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.active {
+  color: var(--dsw-alias-label-primary);
+}
+
+.active::after {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lanTab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  max-width: 264px;
+  min-width: 0;
+}
+
+.lanTab .tab {
+  min-width: 0;
+  padding-right: 6px;
+}
+
+.close,
+.add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.close {
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  border-radius: var(--dsw-radius-sm);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.add {
+  width: 32px;
+  min-height: 32px;
+  margin: 2px 0 0 2px;
+  border-radius: var(--dsw-radius-sm);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.close:hover,
+.add:hover,
+.addActive {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
