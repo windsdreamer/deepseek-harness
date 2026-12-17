@@ -138,8 +138,34 @@ describe('Desktop local packaging configuration', () => {
       validateDesktopPackageEnvironment({ ...local, DSH_DESKTOP_LOCAL_UPDATE_FEED: 'invalid' }, MACOS, { unsigned: true })
     }).toThrow(/local update feed/u)
     expect(() => {
-      validateDesktopPackageEnvironment({ ...local, DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official' }, WINDOWS, { unsigned: true })
-    }).toThrow(/requires macOS/u)
+      validateDesktopPackageEnvironment({
+        ...local,
+        DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official',
+        DSH_DESKTOP_AUTO_UPDATE_ENV: 'production',
+        DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN: 'https://policy.example.com',
+      }, WINDOWS, { unsigned: true })
+    }).not.toThrow()
+    expect(() => {
+      validateDesktopPackageEnvironment({ ...local, DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official' }, { platform: 'linux', arch: 'x64' }, { unsigned: true })
+    }).toThrow(/requires macOS or Windows/u)
+  })
+
+  it('loads a check-only feed from .env.windows for unsigned Windows packages', async () => {
+    await withDirectory(async (directory) => {
+      await writeFile(join(directory, '.env.windows'), [
+        'DSH_DESKTOP_APP_ID=com.deepseek.dsh',
+        'DSH_DESKTOP_AUTO_UPDATE_ENV=production',
+        'DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN=https://harness.deepseek.com',
+        'DSH_DESKTOP_MANDATORY_UPDATE_CONFIG={}',
+        'DSH_DESKTOP_LOCAL_UPDATE_FEED=official',
+        '',
+      ].join('\n'))
+      const unsigned = loadDesktopPackageEnvironment('win32', {}, directory, { unsigned: true })
+      expect(unsigned.DSH_DESKTOP_LOCAL_UPDATE_FEED).toBe('official')
+      expect(() => { validateDesktopPackageEnvironment(unsigned, WINDOWS, { unsigned: true }) }).not.toThrow()
+      const signed = loadDesktopPackageEnvironment('win32', {}, directory)
+      expect(() => { validateDesktopPackageEnvironment(signed, WINDOWS) }).toThrow(/only valid for local unsigned/u)
+    })
   })
   it('selects macOS local defaults while excluding inherited release settings and retaining build networking', () => {
     const parent = {

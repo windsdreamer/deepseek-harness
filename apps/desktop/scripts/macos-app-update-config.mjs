@@ -41,7 +41,7 @@ export function resolveMacOSAppUpdateFeed(publish) {
 }
 
 /**
- * Resolve an opt-in local check-only feed for an unsigned macOS build.
+ * Resolve an opt-in local check-only feed for an unsigned macOS or Windows build.
  * `official` selects the production stable feed for the target; otherwise the
  * value is a feed directory URL.
  * @param {NodeJS.ProcessEnv} env - Local unsigned packaging environment.
@@ -49,11 +49,11 @@ export function resolveMacOSAppUpdateFeed(publish) {
  * @param {string} arch - Target architecture.
  * @returns {{ publicUrl: string, channel: 'stable' } | undefined} Resolved local feed, or undefined when unset.
  */
-export function resolveLocalMacOSUpdateFeed(env, platform, arch) {
+export function resolveLocalUpdateFeed(env, platform, arch) {
   const raw = env.DSH_DESKTOP_LOCAL_UPDATE_FEED?.trim()
   if (raw === undefined || raw === '') return undefined
-  if (platform !== 'darwin') {
-    throw new Error('desktop local update feed: DSH_DESKTOP_LOCAL_UPDATE_FEED requires macOS')
+  if (platform !== 'darwin' && platform !== 'win32') {
+    throw new Error('desktop local update feed: DSH_DESKTOP_LOCAL_UPDATE_FEED requires macOS or Windows')
   }
   if (raw === 'official') {
     const official = resolveDesktopAutoUpdateConfig({
@@ -77,13 +77,16 @@ export function resolveLocalMacOSUpdateFeed(env, platform, arch) {
   return { publicUrl: url.href, channel: 'stable' }
 }
 
+/** Existing macOS callers retain this descriptive alias. */
+export const resolveLocalMacOSUpdateFeed = resolveLocalUpdateFeed
+
 /**
  * Create the electron-updater configuration embedded before code signing.
  * @param {{ publicUrl: string, channel?: 'nightly' | 'stable' | 'develop' }} update - Resolved update feed.
  * @param {string} updaterCacheDirName - electron-builder application cache directory.
  * @returns {{ provider: 'generic', url: string, channel: 'nightly' | 'stable' | 'develop', updaterCacheDirName: string }} Packaged updater fields.
  */
-export function createMacOSAppUpdateConfig(update, updaterCacheDirName) {
+export function createAppUpdateConfig(update, updaterCacheDirName) {
   return {
     provider: 'generic',
     url: nonEmptyString(update.publicUrl, 'public URL'),
@@ -92,6 +95,9 @@ export function createMacOSAppUpdateConfig(update, updaterCacheDirName) {
   }
 }
 
+/** Existing macOS callers retain this alias. */
+export const createMacOSAppUpdateConfig = createAppUpdateConfig
+
 /**
  * Write the updater configuration into an assembled App before signing.
  * @param {string} resourcesDir - App Contents/Resources directory.
@@ -99,20 +105,23 @@ export function createMacOSAppUpdateConfig(update, updaterCacheDirName) {
  * @param {string} updaterCacheDirName - electron-builder application cache directory.
  * @returns {Promise<void>} Resolves after the configuration is durable.
  */
-export async function writeMacOSAppUpdateConfig(resourcesDir, update, updaterCacheDirName) {
-  const config = createMacOSAppUpdateConfig(update, updaterCacheDirName)
+export async function writeAppUpdateConfig(resourcesDir, update, updaterCacheDirName) {
+  const config = createAppUpdateConfig(update, updaterCacheDirName)
   await writeFile(join(resourcesDir, CONFIG_FILENAME), dump(config, { lineWidth: -1, noRefs: true }))
 }
 
+/** Existing macOS callers retain this alias. */
+export const writeMacOSAppUpdateConfig = writeAppUpdateConfig
+
 /**
- * Verify the updater configuration inside an assembled macOS App.
- * @param {string} appPath - Application bundle path.
+ * Verify the updater configuration inside the resources directory of an assembled app.
+ * @param {string} resourcesDir - App resources directory that contains `app-update.yml`.
  * @param {{ publicUrl: string, channel?: 'nightly' | 'stable' | 'develop' }} update - Expected update feed.
  * @param {string | undefined} updaterCacheDirName - Exact cache directory when known.
  * @returns {Promise<void>} Resolves when the packaged configuration matches the release destination.
  */
-export async function verifyMacOSAppUpdateConfig(appPath, update, updaterCacheDirName = undefined) {
-  const path = join(appPath, 'Contents', 'Resources', CONFIG_FILENAME)
+export async function verifyAppUpdateConfig(resourcesDir, update, updaterCacheDirName = undefined) {
+  const path = join(resourcesDir, CONFIG_FILENAME)
   let parsed
   try {
     parsed = load(await readFile(path, 'utf8'))
@@ -128,4 +137,15 @@ export async function verifyMacOSAppUpdateConfig(appPath, update, updaterCacheDi
   if (updaterCacheDirName !== undefined && actualCacheDirName !== updaterCacheDirName) {
     throw new Error(`desktop macOS update config: ${path} has updater cache directory ${actualCacheDirName}; expected ${updaterCacheDirName}`)
   }
+}
+
+/**
+ * Verify the updater configuration inside an assembled macOS App.
+ * @param {string} appPath - Application bundle path.
+ * @param {{ publicUrl: string, channel?: 'nightly' | 'stable' | 'develop' }} update - Expected update feed.
+ * @param {string | undefined} updaterCacheDirName - Exact cache directory when known.
+ * @returns {Promise<void>} Resolves when the packaged configuration matches the release destination.
+ */
+export async function verifyMacOSAppUpdateConfig(appPath, update, updaterCacheDirName = undefined) {
+  return verifyAppUpdateConfig(join(appPath, 'Contents', 'Resources'), update, updaterCacheDirName)
 }
