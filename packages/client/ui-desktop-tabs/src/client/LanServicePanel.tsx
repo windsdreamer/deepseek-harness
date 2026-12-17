@@ -26,8 +26,8 @@ function failureMessage(t: LanServicePanelProps['t'], error: DesktopLanServiceEr
 
 /**
  * Show the observed state and persist the remote-mode intent. The Desktop
- * main process owns the child listener and performs firewall changes without a
- * visible administration service.
+ * main process coordinates firewall changes, while the current Desktop Host
+ * owns the additional LAN listener and performs no visible administration.
  * @param props - Local bridge and remote-service copy.
  * @returns The remote-service page in the main content area.
  */

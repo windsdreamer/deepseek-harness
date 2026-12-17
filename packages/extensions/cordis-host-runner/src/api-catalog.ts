@@ -6267,6 +6267,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the disposer removing the transform.',
       },
       {
+        signature: 'async listenAdditional(host: string, port: number): Promise<WebListenerHandle>',
+        description: 'Bind an additional HTTP listener sharing this server\'s route table, fallback, upgrade handlers, and middleware. The primary listener keeps its configured address and port; closing this handle leaves it untouched.',
+        parameters: [{ name: 'host', description: 'concrete local IPv4 or IPv6 address, never a wildcard.' }, { name: 'port', description: 'listen port, or zero for an OS-assigned port.' }],
+        returns: 'A handle owning the additional socket until `close()` settles.',
+        throws: ['when the primary uses TLS, the literal is invalid or wildcard, or the socket cannot bind.'],
+      },
+      {
         signature: 'applyIndexTaps(html: string): string',
         description: 'Run an index.html body through the registered taps in registration order — called by the fallback owner on every index response it renders.',
         parameters: [{ name: 'html', description: 'the raw index.html body.' }],
@@ -14198,6 +14205,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'WebhookSourceId',
     declaration: 'export type WebhookSourceId = Branded<\'WebhookSourceId\'>;',
+  },
+  {
+    name: 'WebListenerHandle',
+    declaration: 'export interface WebListenerHandle {\n    readonly host: string;\n    readonly port: number;\n    readonly protocol: \'http:\' | \'https:\';\n    readonly origin: string;\n    close(): Promise<void>;\n}',
   },
   {
     name: 'WebProviderInfo',

@@ -36,7 +36,7 @@ export type DesktopLanServiceResult<T> =
 export interface DesktopLanServiceBridge {
   /** Read the desired remote mode and observed service state. */
   status(): Promise<DesktopLanServiceResult<DesktopLanServiceStatus>>
-  /** Persist the desired remote mode and start or stop the Desktop-owned service. */
+  /** Persist the desired remote mode and start or stop the current Host's LAN listener. */
   setRemoteMode(enabled: boolean): Promise<DesktopLanServiceResult<DesktopLanServiceStatus>>
   /** Copy the current LAN login link to the system clipboard without returning its token. */
   copyLoginLink(): Promise<DesktopLanServiceResult<null>>

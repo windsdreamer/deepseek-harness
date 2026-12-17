@@ -526,12 +526,8 @@ async function main(): Promise<void> {
   let hostCookie: string | undefined
   const browserGuests = new DesktopBrowserGuests(() => hostUrl)
   const lanService = new DesktopLanServiceBridge({
-    nodeExecutable: resources.node,
-    cliEntry: join(resources.dsh, 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js'),
     stateFile: join(app.getPath('userData'), 'lan-service.json'),
-    workingDirectory: app.getPath('home'),
   })
-  void lanService.initialize().catch((error: unknown) => { console.error('LAN service restore failed', error) })
   let injections: readonly unknown[] = []
   let welcomeBackend: DesktopWelcomeBackend | undefined
   let reportedLaunch = false
@@ -606,6 +602,8 @@ async function main(): Promise<void> {
         const cookie = ready.authenticationCookie
         hostCookie = cookie
         hostUrl = ready.url
+        lanService.attachHost(host)
+        void lanService.restoreHost().catch((error: unknown) => { console.error('LAN service restore failed', error) })
         void removeLegacyHostCookies(session.defaultSession.cookies, ready.url)
           .catch((error: unknown) => { console.error('desktop: legacy Host cookie cleanup failed', error) })
         if (ready.injections === undefined) throw new Error('Desktop Host did not provide boot injections')
@@ -667,6 +665,7 @@ async function main(): Promise<void> {
           // Installation still rejects the unsuccessful task teardown after resources are released.
           updateStopFailure = error
         } finally {
+          lanService.detachHost(host)
           // A cleanup failure must not replace the stop outcome.
           await textures.dispose().catch((error: unknown) => { console.error('Shared texture cleanup failed', error) })
         }
@@ -939,7 +938,7 @@ async function main(): Promise<void> {
   })
   ipcMain.handle(DESKTOP_IPC.lanServiceCopyLoginLink, async (event) => {
     assertProductSender(event)
-    const link = lanService.loginLink()
+    const link = await lanService.loginLink()
     if (link === undefined) return { ok: false, error: { code: 'unavailable' } }
     await clipboard.writeText(link)
     return { ok: true, value: null }

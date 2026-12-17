@@ -1,12 +1,12 @@
-/** Desktop-owned LAN DSH service: status, hidden firewall helper, and child lifecycle. */
+/** Desktop coordinator for the current DSH Host's optional LAN listener. */
 import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import { createSocket } from 'node:dgram'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
-import { connect } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Readable } from 'node:stream'
+import type { DesktopHostLanAccessSnapshot } from '@deepseek-ai/dsh-desktop-host/types'
 import type {
   DesktopLanServiceError,
   DesktopLanServiceFirewallState,
@@ -17,8 +17,6 @@ import type {
 const DEFAULT_PORT = 3080
 const FIREWALL_RULE = 'DSH Web LAN'
 const FIREWALL_CHECK_INTERVAL = 15000
-const READY_TIMEOUT = 60000
-const LOGIN_URL = /https?:\/\/[^\s]+token=[A-Za-z0-9_-]+/u
 type PipedChild = ChildProcessByStdio<null, Readable, Readable>
 
 const FIREWALL_STATUS_SCRIPT = [
@@ -44,18 +42,27 @@ const FIREWALL_ENSURE_SCRIPT = [
   '}',
 ].join(' ')
 
-/** Paths and fixed policy for one Desktop installation. */
+/** Host controls consumed by the Desktop main process over its private IPC channel. */
+export interface DesktopLanServiceHost {
+  lanAccessStatus(): Promise<DesktopHostLanAccessSnapshot>
+  enableLanAccess(bindIp: string, port: number): Promise<DesktopHostLanAccessSnapshot>
+  disableLanAccess(): Promise<DesktopHostLanAccessSnapshot>
+}
+
+/** State and fixed policy for one Desktop installation. */
 export interface DesktopLanServiceOptions {
-  /** Electron executable; the child runs it in Node mode. */
-  readonly nodeExecutable: string
-  /** Bundled dsh-desktop-host CLI entry used to start the isolated Web profile. */
-  readonly cliEntry: string
   /** JSON file storing only the desired on/off state. */
   readonly stateFile: string
   readonly platform?: NodeJS.Platform
   readonly port?: number
   readonly powershellPath?: string
-  readonly workingDirectory?: string
+  /** Address discovery override for tests and constrained hosts. */
+  readonly findAddress?: () => Promise<string | undefined>
+  /** Firewall inspection/preparation override; defaults to the hidden Windows helper. */
+  readonly firewall?: {
+    read(): Promise<DesktopLanServiceFirewallState>
+    ensure(): Promise<void>
+  }
 }
 
 interface HiddenResult {
@@ -130,8 +137,7 @@ function defaultRouteAddress(): Promise<string | undefined> {
     }
     socket.once('error', () => { finish() })
     socket.connect(9, '8.8.8.8', () => {
-      const address = socket.address()
-      finish(address.address)
+      finish(socket.address().address)
     })
     setTimeout(() => { finish() }, 1500).unref()
   })
@@ -146,51 +152,35 @@ async function findLanAddress(): Promise<string | undefined> {
   return candidates.find(isPrivateIPv4) ?? candidates[0]
 }
 
-function isListening(address: string, port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    let settled = false
-    const socket = connect({ host: address, port: port })
-    const finish = (value: boolean): void => {
-      if (settled) return
-      settled = true
-      socket.destroy()
-      resolve(value)
-    }
-    socket.setTimeout(700, () => { finish(false) })
-    socket.once('connect', () => { finish(true) })
-    socket.once('error', () => { finish(false) })
-  })
-}
-
 function quotePowerShell(value: string): string {
   return `'${value.replaceAll("'", "''")}'`
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms))
-}
-
-/** Owns the desired mode, the isolated DSH child, and effective LAN exposure. */
+/**
+ * Owns the desired LAN mode and the firewall allowance. The Host owns the
+ * socket; this bridge never starts a second DSH process.
+ */
 export class DesktopLanServiceBridge {
   private readonly port: number
   private readonly platform: NodeJS.Platform
   private readonly powershell: string
-  private readonly workingDirectory: string
+  private readonly findAddress: () => Promise<string | undefined>
+  private readonly firewallOps: NonNullable<DesktopLanServiceOptions['firewall']>
   private desiredEnabled = false
-  private address: string | undefined
   private firewall: DesktopLanServiceFirewallState = { exists: false, enabled: false }
   private lastFirewallCheck = 0
-  private child: PipedChild | undefined
-  private loginUrl: string | undefined
-  private restartTimer: NodeJS.Timeout | undefined
-  private disposing = false
+  private host: DesktopLanServiceHost | undefined
   private serial: Promise<unknown> = Promise.resolve()
 
-  /** @param options - Executables and state owned by the Desktop installation. */
+  /** @param options - State and firewall plumbing owned by this Desktop installation. */
   constructor(private readonly options: DesktopLanServiceOptions) {
     this.port = options.port ?? DEFAULT_PORT
     this.platform = options.platform ?? process.platform
-    this.workingDirectory = options.workingDirectory ?? process.env.USERPROFILE ?? process.cwd()
+    this.findAddress = options.findAddress ?? findLanAddress
+    this.firewallOps = options.firewall ?? {
+      read: () => this.readSystemFirewall(),
+      ensure: () => this.ensureSystemFirewall(),
+    }
     const systemRoot = process.env.SystemRoot ?? 'C:\\Windows'
     this.powershell = options.powershellPath
       ?? join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
@@ -202,13 +192,23 @@ export class DesktopLanServiceBridge {
     }
   }
 
+  /** Point this bridge at the current Host after its readiness exchange. */
+  attachHost(host: DesktopLanServiceHost): void {
+    this.host = host
+  }
+
+  /** Forget a Host whose process has stopped. Its listener died with the process. */
+  detachHost(host: DesktopLanServiceHost): void {
+    if (this.host === host) this.host = undefined
+  }
+
   /**
-   * Restore a previously enabled mode at application startup. A missing
+   * Restore a previously enabled mode after a Host becomes ready. A missing
    * firewall allowance never raises an unsolicited UAC prompt here.
-   * @returns after the owned child has been started or the stale desire cleared.
+   * @returns after the Host listener is restored or an unusable saved desire is cleared.
    */
-  async initialize(): Promise<void> {
-    if (!this.desiredEnabled) return
+  async restoreHost(): Promise<void> {
+    if (!this.desiredEnabled || this.host === undefined) return
     if (this.platform !== 'win32') {
       this.desiredEnabled = false
       await this.persist()
@@ -218,7 +218,9 @@ export class DesktopLanServiceBridge {
       await this.enqueue(async () => {
         await this.refreshFirewall(true)
         if (!this.firewall.enabled) throw new Error('The firewall allowance is not prepared.')
-        await this.startChild()
+        const address = await this.findAddress()
+        if (address === undefined) throw new Error('No LAN IPv4 address is available.')
+        await this.host?.enableLanAccess(address, this.port)
       })
     } catch (_startupFailure) {
       this.desiredEnabled = false
@@ -231,35 +233,45 @@ export class DesktopLanServiceBridge {
    * @returns A credential-free status projection.
    */
   async status(): Promise<DesktopLanServiceResult<DesktopLanServiceStatus>> {
-    const bindIp = await this.addressForStatus()
-    const listening = bindIp === undefined ? false : await isListening(bindIp, this.port)
+    const bindIp = await this.findAddress()
     await this.refreshFirewall(false)
+    let observed: DesktopHostLanAccessSnapshot | undefined
+    if (this.host !== undefined) {
+      try { observed = await this.host.lanAccessStatus() } catch (_hostUnavailable) { observed = undefined }
+    }
+    const listening = observed?.listening === true
     const firewall = this.desiredEnabled ? this.firewall : { exists: false, enabled: false }
     return {
       ok: true,
       value: {
         remoteMode: this.desiredEnabled,
         listening,
-        bindIp: bindIp ?? '',
-        port: this.port,
+        bindIp: observed?.bindIp ?? bindIp ?? '',
+        port: observed?.port ?? this.port,
         firewall,
-        serviceRunning: this.child !== undefined && this.child.exitCode === null,
+        serviceRunning: listening,
       },
     }
   }
 
   /**
-   * Current one-time LAN login link while the owned child is running. The
-   * bridge keeps it out of status objects and persistent state.
-   * @returns The link, or undefined while remote mode has no running child.
+   * The current LAN login link while this Host has a live LAN listener. The
+   * link stays out of status objects and persistent state.
+   * @returns The link, or undefined while remote mode has no live listener.
    */
-  loginLink(): string | undefined {
-    return this.child !== undefined && this.child.exitCode === null ? this.loginUrl : undefined
+  async loginLink(): Promise<string | undefined> {
+    if (this.host === undefined) return undefined
+    try {
+      const observed = await this.host.lanAccessStatus()
+      return observed.listening ? observed.loginUrl ?? undefined : undefined
+    } catch (_hostUnavailable) {
+      return undefined
+    }
   }
 
   /**
-   * Persist the desired mode and start or stop the child DSH Web directly.
-   * No external administration process participates in this operation.
+   * Persist the desired mode and ask the current Host to open or close its LAN
+   * listener. No external administration process or second DSH Host runs here.
    * @param enabled - Desired LAN access mode.
    * @returns The status after the operation, or a classified failure.
    */
@@ -268,14 +280,15 @@ export class DesktopLanServiceBridge {
       if (!enabled) {
         this.desiredEnabled = false
         await this.persist()
-        try {
-          await this.stopChild()
-        } catch (error) {
-          return failure('rejected', failureText(error))
+        if (this.host !== undefined) {
+          try { await this.host.disableLanAccess() }
+          catch (error) { return failure('rejected', failureText(error)) }
         }
         return await this.status()
       }
       if (this.platform !== 'win32') return failure('rejected', 'The remote service is supported on Windows only.')
+      if (this.host === undefined) return failure('unavailable')
+      const host = this.host
       try {
         await this.refreshFirewall(true)
         if (!this.firewall.enabled) {
@@ -283,24 +296,25 @@ export class DesktopLanServiceBridge {
           await this.refreshFirewall(true)
         }
         if (!this.firewall.enabled) throw new Error('The Windows firewall allowance was not applied.')
-        await this.startChild()
+        const address = await this.findAddress()
+        if (address === undefined) throw new Error('No LAN IPv4 address is available.')
+        await host.enableLanAccess(address, this.port)
         this.desiredEnabled = true
         await this.persist()
         return await this.status()
       } catch (error) {
         this.desiredEnabled = false
-        await this.stopChild().catch(() => {})
+        await host.disableLanAccess().catch(() => {})
         await this.persist()
         return failure('rejected', failureText(error))
       }
     })
   }
 
-  /** Stop the owned child when the Desktop application quits; the saved choice survives. */
-  async dispose(): Promise<void> {
-    this.disposing = true
-    if (this.restartTimer !== undefined) clearTimeout(this.restartTimer)
-    await this.stopChild()
+  /** Forget the Host during application quit; its listener closes with the Host. The saved choice survives. */
+  dispose(): Promise<void> {
+    this.host = undefined
+    return Promise.resolve()
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -309,32 +323,36 @@ export class DesktopLanServiceBridge {
     return run
   }
 
-  private async addressForStatus(): Promise<string | undefined> {
-    if (this.address !== undefined) return this.address
-    this.address = await findLanAddress()
-    return this.address
-  }
-
   private async refreshFirewall(force: boolean): Promise<void> {
     if (this.platform !== 'win32') return
     if (!force && Date.now() - this.lastFirewallCheck < FIREWALL_CHECK_INTERVAL) return
+    this.firewall = await this.firewallOps.read()
+    this.lastFirewallCheck = Date.now()
+  }
+
+  private async readSystemFirewall(): Promise<DesktopLanServiceFirewallState> {
     const result = await runHidden(this.powershell,
       ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', FIREWALL_STATUS_SCRIPT], 10000)
-    this.lastFirewallCheck = Date.now()
-    if (result.code !== 0) return
+    if (result.code !== 0) return this.firewall
     const line = result.stdout.trim().split(/\r?\n/gu).at(-1)
-    if (line === undefined) return
+    if (line === undefined) return this.firewall
     try {
       const parsed: unknown = JSON.parse(line)
       if (isRecord(parsed) && typeof parsed.exists === 'boolean' && typeof parsed.enabled === 'boolean') {
-        this.firewall = { exists: parsed.exists, enabled: parsed.enabled }
+        return { exists: parsed.exists, enabled: parsed.enabled }
       }
     } catch (_invalidFirewallReport) {
       // Status keeps the last known firewall state when the helper report is malformed.
     }
+    return this.firewall
   }
 
   private async ensureFirewall(): Promise<void> {
+    await this.firewallOps.ensure()
+    this.lastFirewallCheck = 0
+  }
+
+  private async ensureSystemFirewall(): Promise<void> {
     const encoded = Buffer.from(FIREWALL_ENSURE_SCRIPT, 'utf16le').toString('base64')
     const file = quotePowerShell(this.powershell)
     const outer = [
@@ -344,104 +362,7 @@ export class DesktopLanServiceBridge {
     ].join(' ')
     const result = await runHidden(this.powershell,
       ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', outer], 180000)
-    this.lastFirewallCheck = 0
     if (result.code !== 0) throw new Error('Windows firewall approval was cancelled or failed.')
-  }
-
-  private async startChild(): Promise<void> {
-    if (this.child !== undefined && this.child.exitCode === null) return
-    const address = await this.addressForStatus()
-    if (address === undefined) throw new Error('No LAN IPv4 address is available.')
-    if (await isListening(address, this.port)) throw new Error(`Port ${this.port} is already in use on ${address}.`)
-    const child = spawn(this.options.nodeExecutable, [
-      '--expose-internals', this.options.cliEntry,
-      '--profile', 'web', '--no-open', '--host', address, '--port', String(this.port),
-    ], {
-      cwd: this.workingDirectory,
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    this.child = child
-    try {
-      await new Promise<void>((resolve, reject) => {
-        let buffer = ''
-        let settled = false
-        const deadline: { timer?: NodeJS.Timeout } = {}
-        const fail = (message: string): void => {
-          if (settled) return
-          settled = true
-          if (deadline.timer !== undefined) clearTimeout(deadline.timer)
-          reject(new Error(message))
-        }
-        child.stdout.setEncoding('utf8')
-        child.stderr.setEncoding('utf8')
-        child.stdout.on('data', (chunk: string) => {
-          buffer = (buffer + chunk).slice(-16384)
-          const match = buffer.match(LOGIN_URL)
-          if (match?.[0] !== undefined && !settled) {
-            this.loginUrl = match[0]
-            settled = true
-            if (deadline.timer !== undefined) clearTimeout(deadline.timer)
-            resolve()
-          }
-        })
-        child.stderr.on('data', (_chunk: string) => { /* Diagnostics stay out of status and logs. */ })
-        child.once('error', (error) => { fail(`DSH Web failed to start: ${error.message}`) })
-        child.once('exit', (code) => {
-          if (!settled) fail(`DSH Web exited before it was ready${code === null ? '' : ` (${code})`}.`)
-        })
-        deadline.timer = setTimeout(() => { fail('DSH Web did not become ready in time.') }, READY_TIMEOUT)
-        deadline.timer.unref()
-      })
-    } catch (error) {
-      await this.stopChild()
-      throw error
-    }
-    child.once('exit', () => { this.onChildExit(child) })
-  }
-
-  private onChildExit(child: PipedChild): void {
-    if (this.child !== child) return
-    this.child = undefined
-    this.loginUrl = undefined
-    this.scheduleRestart(1500)
-  }
-
-  private scheduleRestart(delayMs: number): void {
-    if (!this.desiredEnabled || this.disposing || this.restartTimer !== undefined) return
-    this.restartTimer = setTimeout(() => {
-      this.restartTimer = undefined
-      if (!this.desiredEnabled || this.disposing) return
-      void this.enqueue(async () => { await this.startChild() }).catch(() => {
-        if (this.desiredEnabled && !this.disposing) this.scheduleRestart(5000)
-      })
-    }, delayMs)
-    this.restartTimer.unref()
-  }
-
-  private async stopChild(): Promise<void> {
-    if (this.restartTimer !== undefined) {
-      clearTimeout(this.restartTimer)
-      this.restartTimer = undefined
-    }
-    const child = this.child
-    this.child = undefined
-    this.loginUrl = undefined
-    if (child === undefined || child.exitCode !== null) return
-    if (child.pid !== undefined) {
-      if (this.platform === 'win32') {
-        await runHidden(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'),
-          ['/PID', String(child.pid), '/T', '/F'], 10000)
-      } else {
-        try { child.kill('SIGTERM') } catch (_alreadyExited) { /* The process ended while cleanup ran. */ }
-      }
-    }
-    for (let attempt = 0; attempt < 15; attempt += 1) {
-      if (this.address !== undefined && !(await isListening(this.address, this.port))) return
-      await delay(200)
-    }
-    throw new Error('The remote DSH process did not stop.')
   }
 
   private async persist(): Promise<void> {
