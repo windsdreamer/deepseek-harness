@@ -59,6 +59,7 @@ export class DesktopUpdateCoordinator {
    * @param channel - Initial runtime channel; omitted test/local callers retain nightly.
    * @param discard - Clears settled library targets and platform resources before another channel is used.
    * @param feedState - Samples current settings config generation, unlock status, and bundled dsh version for feed headers.
+   * @param checkOnly - Whether detection must never download or install a release.
    */
   constructor(
     private readonly publish: (state: DesktopUpdateState) => DesktopUpdateState,
@@ -74,6 +75,7 @@ export class DesktopUpdateCoordinator {
       readonly unlocked: boolean
       readonly bundledDshVersion?: string
     },
+    private readonly checkOnly = false,
   ) {
     if (updater === autoUpdater) {
       // electron-updater omits this internal transport property from its public declarations.
@@ -193,6 +195,7 @@ export class DesktopUpdateCoordinator {
    */
   async download(version: string, revision = this.generation): Promise<DesktopUpdateState> {
     this.assertLive()
+    if (this.checkOnly) return this.current
     if (revision !== this.generation || this.configurationError !== undefined || this.switching > 0) return this.current
     if (this.downloaded || this.installOperation !== undefined) return this.current
     const generation = this.generation
@@ -228,6 +231,7 @@ export class DesktopUpdateCoordinator {
    */
   async install(version: string, revision = this.generation): Promise<DesktopUpdateState> {
     this.assertLive()
+    if (this.checkOnly) return this.current
     if (revision !== this.generation) return this.current
     if (this.configurationError !== undefined || this.switching > 0) throw new Error('desktop update: channel selection is not ready')
     if (!this.downloaded || this.downloadOperation !== undefined || version !== this.candidate) throw new Error('desktop update: confirmed target is not ready')

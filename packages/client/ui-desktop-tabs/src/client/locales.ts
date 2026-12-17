@@ -12,6 +12,7 @@ export const zh = {
   'lan.invalidResponse': '远程服务返回了无法识别的状态。',
   'lan.timeout': '等待桌面远程服务响应超时。',
   'lan.rejected': '远程服务操作未完成。',
+  'lan.unsupported': '当前平台不支持远程服务。',
   'lan.remoteAccess': '允许局域网访问',
   'lan.modeOn': '已开启',
   'lan.modeOff': '已关闭',
@@ -25,6 +26,8 @@ export const zh = {
   'lan.firewall': '防火墙',
   'lan.firewallOpen': '已放行',
   'lan.firewallClosed': '未放行',
+  'lan.firewallSystem': '由系统管理',
+  'lan.firewallSystemHint': '系统防火墙已开启：首次开启远程服务时如出现允许传入连接的提示，请选择允许；如已拒绝，请在系统设置的防火墙中允许本应用。',
   'lan.refresh': '刷新',
   'lan.serviceStoppedHint': '远端服务未运行，请重新开启远程模式。',
   'lan.copyLink': '复制访问链接',
@@ -50,6 +53,9 @@ export const zh = {
   'lan.client.loading': '正在连接远端 DSH…',
   'lan.client.failed': '无法加载这个远端 DSH。请确认地址可访问，或重新输入登录链接。',
   'lan.client.retry': '重试',
+  'lan.statusConnecting': '连接中',
+  'lan.statusOnline': '在线',
+  'lan.statusOffline': '离线',
 } satisfies Record<string, string>
 
 /** Copy keys owned by this plugin. */
@@ -67,6 +73,7 @@ export const en = {
   'lan.invalidResponse': 'The remote service returned an unrecognized state.',
   'lan.timeout': 'The desktop remote service did not respond in time.',
   'lan.rejected': 'The remote service operation did not complete.',
+  'lan.unsupported': 'The remote service is not supported on this platform.',
   'lan.remoteAccess': 'Allow LAN access',
   'lan.modeOn': 'Enabled',
   'lan.modeOff': 'Disabled',
@@ -80,6 +87,8 @@ export const en = {
   'lan.firewall': 'Firewall',
   'lan.firewallOpen': 'Allowed',
   'lan.firewallClosed': 'Blocked',
+  'lan.firewallSystem': 'Managed by the system',
+  'lan.firewallSystemHint': 'The system firewall is on. If macOS asks whether to allow incoming connections when you enable remote mode, choose Allow; if you declined, allow this app in Firewall settings.',
   'lan.refresh': 'Refresh',
   'lan.serviceStoppedHint': 'The remote service is not running. Turn remote mode on again to start it.',
   'lan.copyLink': 'Copy login link',
@@ -105,6 +114,9 @@ export const en = {
   'lan.client.loading': 'Connecting to the remote DSH…',
   'lan.client.failed': 'This remote DSH could not be loaded. Make sure its address is reachable or enter its login link again.',
   'lan.client.retry': 'Retry',
+  'lan.statusConnecting': 'Connecting',
+  'lan.statusOnline': 'Online',
+  'lan.statusOffline': 'Offline',
 } satisfies Record<DesktopTabsKey, string>
 
 /** Japanese dictionary. */
@@ -119,6 +131,7 @@ export const ja = {
   'lan.invalidResponse': 'リモートサービスから認識できない状態が返されました。',
   'lan.timeout': 'デスクトップのリモートサービスが時間内に応答しませんでした。',
   'lan.rejected': 'リモートサービスの操作が完了しませんでした。',
+  'lan.unsupported': 'このプラットフォームではリモートサービスをサポートしていません。',
   'lan.remoteAccess': 'ローカルネットワークへのアクセスを許可',
   'lan.modeOn': '有効',
   'lan.modeOff': '無効',
@@ -132,6 +145,8 @@ export const ja = {
   'lan.firewall': 'ファイアウォール',
   'lan.firewallOpen': '許可',
   'lan.firewallClosed': 'ブロック',
+  'lan.firewallSystem': 'システムが管理',
+  'lan.firewallSystemHint': 'システムのファイアウォールが有効です。リモートモードを有効にしたときに着信接続を許可するか尋ねられた場合は「許可」を選んでください。拒否した場合は、システム設定のファイアウォールでこのアプリを許可してください。',
   'lan.refresh': '更新',
   'lan.serviceStoppedHint': 'リモートサービスが実行されていません。リモートモードをもう一度有効にしてください。',
   'lan.copyLink': 'ログインリンクをコピー',
@@ -157,6 +172,9 @@ export const ja = {
   'lan.client.loading': 'リモート DSH に接続しています…',
   'lan.client.failed': 'このリモート DSH を読み込めません。アドレスに接続できることを確認するか、ログインリンクを入力し直してください。',
   'lan.client.retry': '再試行',
+  'lan.statusConnecting': '接続中',
+  'lan.statusOnline': 'オンライン',
+  'lan.statusOffline': 'オフライン',
 } satisfies Record<DesktopTabsKey, string>
 
 /** Spanish dictionary. */
@@ -171,6 +189,7 @@ export const es = {
   'lan.invalidResponse': 'El servicio remoto devolvió un estado no reconocido.',
   'lan.timeout': 'El servicio remoto de escritorio no respondió a tiempo.',
   'lan.rejected': 'La operación del servicio remoto no se completó.',
+  'lan.unsupported': 'El servicio remoto no es compatible con esta plataforma.',
   'lan.remoteAccess': 'Permitir acceso a la red local',
   'lan.modeOn': 'Activado',
   'lan.modeOff': 'Desactivado',
@@ -184,6 +203,8 @@ export const es = {
   'lan.firewall': 'Cortafuegos',
   'lan.firewallOpen': 'Permitido',
   'lan.firewallClosed': 'Bloqueado',
+  'lan.firewallSystem': 'Gestionado por el sistema',
+  'lan.firewallSystemHint': 'El cortafuegos del sistema está activado. Si macOS pregunta si deseas permitir conexiones entrantes al activar el modo remoto, elige Permitir; si lo rechazaste, permite esta aplicación en los ajustes del cortafuegos.',
   'lan.refresh': 'Actualizar',
   'lan.serviceStoppedHint': 'El servicio remoto no está en ejecución. Vuelve a activar el modo remoto para iniciarlo.',
   'lan.copyLink': 'Copiar enlace de acceso',
@@ -209,6 +230,9 @@ export const es = {
   'lan.client.loading': 'Conectando al DSH remoto…',
   'lan.client.failed': 'No se pudo cargar este DSH remoto. Comprueba que su dirección sea accesible o vuelve a introducir el enlace de inicio de sesión.',
   'lan.client.retry': 'Reintentar',
+  'lan.statusConnecting': 'Conectando',
+  'lan.statusOnline': 'En línea',
+  'lan.statusOffline': 'Sin conexión',
 } satisfies Record<DesktopTabsKey, string>
 
 /** French dictionary. */
@@ -223,6 +247,7 @@ export const fr = {
   'lan.invalidResponse': 'Le service distant a renvoyé un état non reconnu.',
   'lan.timeout': 'Le service distant de bureau n’a pas répondu à temps.',
   'lan.rejected': 'L’opération du service distant ne s’est pas terminée.',
+  'lan.unsupported': 'Le service distant n’est pas pris en charge sur cette plateforme.',
   'lan.remoteAccess': 'Autoriser l’accès au réseau local',
   'lan.modeOn': 'Activé',
   'lan.modeOff': 'Désactivé',
@@ -236,6 +261,8 @@ export const fr = {
   'lan.firewall': 'Pare-feu',
   'lan.firewallOpen': 'Autorisé',
   'lan.firewallClosed': 'Bloqué',
+  'lan.firewallSystem': 'Géré par le système',
+  'lan.firewallSystemHint': 'Le pare-feu du système est activé. Si macOS vous demande d’autoriser les connexions entrantes lorsque vous activez le mode distant, choisissez Autoriser ; si vous avez refusé, autorisez cette application dans les réglages du pare-feu.',
   'lan.refresh': 'Actualiser',
   'lan.serviceStoppedHint': 'Le service distant n’est pas en cours d’exécution. Réactivez le mode distant pour le démarrer.',
   'lan.copyLink': 'Copier le lien de connexion',
@@ -261,6 +288,9 @@ export const fr = {
   'lan.client.loading': 'Connexion au DSH distant…',
   'lan.client.failed': 'Impossible de charger ce DSH distant. Vérifiez que son adresse est accessible ou saisissez à nouveau son lien de connexion.',
   'lan.client.retry': 'Réessayer',
+  'lan.statusConnecting': 'Connexion',
+  'lan.statusOnline': 'En ligne',
+  'lan.statusOffline': 'Hors ligne',
 } satisfies Record<DesktopTabsKey, string>
 
 /** German dictionary. */
@@ -275,6 +305,7 @@ export const de = {
   'lan.invalidResponse': 'Der Remote-Dienst hat einen unbekannten Status zurückgegeben.',
   'lan.timeout': 'Der Desktop-Remote-Dienst hat nicht rechtzeitig geantwortet.',
   'lan.rejected': 'Der Vorgang des Remote-Dienstes wurde nicht abgeschlossen.',
+  'lan.unsupported': 'Der Remote-Dienst wird auf dieser Plattform nicht unterstützt.',
   'lan.remoteAccess': 'Zugriff aus dem lokalen Netzwerk erlauben',
   'lan.modeOn': 'Aktiviert',
   'lan.modeOff': 'Deaktiviert',
@@ -288,6 +319,8 @@ export const de = {
   'lan.firewall': 'Firewall',
   'lan.firewallOpen': 'Zugelassen',
   'lan.firewallClosed': 'Blockiert',
+  'lan.firewallSystem': 'Vom System verwaltet',
+  'lan.firewallSystemHint': 'Die System-Firewall ist aktiv. Wenn macOS beim Aktivieren des Remote-Modus fragt, ob eingehende Verbindungen zugelassen werden sollen, wählen Sie „Zulassen“; wenn Sie abgelehnt haben, erlauben Sie diese App in den Firewall-Einstellungen.',
   'lan.refresh': 'Aktualisieren',
   'lan.serviceStoppedHint': 'Der Remote-Dienst wird nicht ausgeführt. Aktivieren Sie den Remote-Modus erneut, um ihn zu starten.',
   'lan.copyLink': 'Anmeldelink kopieren',
@@ -313,6 +346,9 @@ export const de = {
   'lan.client.loading': 'Verbindung zum Remote-DSH wird hergestellt…',
   'lan.client.failed': 'Dieses Remote-DSH konnte nicht geladen werden. Prüfen Sie, ob die Adresse erreichbar ist, oder geben Sie den Anmeldelink erneut ein.',
   'lan.client.retry': 'Erneut versuchen',
+  'lan.statusConnecting': 'Verbinden',
+  'lan.statusOnline': 'Online',
+  'lan.statusOffline': 'Offline',
 } satisfies Record<DesktopTabsKey, string>
 
 /** Russian dictionary. */
@@ -327,6 +363,7 @@ export const ru = {
   'lan.invalidResponse': 'Удалённый сервис вернул нераспознанное состояние.',
   'lan.timeout': 'Настольный удалённый сервис не ответил вовремя.',
   'lan.rejected': 'Операция удалённого сервиса не завершена.',
+  'lan.unsupported': 'Удалённый сервис не поддерживается на этой платформе.',
   'lan.remoteAccess': 'Разрешить доступ из локальной сети',
   'lan.modeOn': 'Включено',
   'lan.modeOff': 'Выключено',
@@ -340,6 +377,8 @@ export const ru = {
   'lan.firewall': 'Брандмауэр',
   'lan.firewallOpen': 'Разрешено',
   'lan.firewallClosed': 'Заблокировано',
+  'lan.firewallSystem': 'Управляется системой',
+  'lan.firewallSystemHint': 'Системный брандмауэр включён. Если при включении удалённого режима macOS спросит, разрешить ли входящие подключения, выберите «Разрешить»; если вы отказали, разрешите это приложение в настройках брандмауэра.',
   'lan.refresh': 'Обновить',
   'lan.serviceStoppedHint': 'Удалённый сервис не запущен. Включите удалённый режим ещё раз, чтобы запустить его.',
   'lan.copyLink': 'Копировать ссылку для входа',
@@ -365,6 +404,9 @@ export const ru = {
   'lan.client.loading': 'Подключение к удалённому DSH…',
   'lan.client.failed': 'Не удалось загрузить этот удалённый DSH. Убедитесь, что адрес доступен, или введите ссылку для входа снова.',
   'lan.client.retry': 'Повторить',
+  'lan.statusConnecting': 'Подключение',
+  'lan.statusOnline': 'В сети',
+  'lan.statusOffline': 'Не в сети',
 } satisfies Record<DesktopTabsKey, string>
 
 /** Portuguese dictionary. */
@@ -379,6 +421,7 @@ export const pt = {
   'lan.invalidResponse': 'O serviço remoto retornou um estado não reconhecido.',
   'lan.timeout': 'O serviço remoto da área de trabalho não respondeu a tempo.',
   'lan.rejected': 'A operação do serviço remoto não foi concluída.',
+  'lan.unsupported': 'O serviço remoto não é compatível com esta plataforma.',
   'lan.remoteAccess': 'Permitir acesso à rede local',
   'lan.modeOn': 'Ativado',
   'lan.modeOff': 'Desativado',
@@ -392,6 +435,8 @@ export const pt = {
   'lan.firewall': 'Firewall',
   'lan.firewallOpen': 'Permitido',
   'lan.firewallClosed': 'Bloqueado',
+  'lan.firewallSystem': 'Gerenciado pelo sistema',
+  'lan.firewallSystemHint': 'O firewall do sistema está ativado. Se o macOS perguntar se deve permitir conexões de entrada ao ativar o modo remoto, escolha Permitir; se você recusou, permita este aplicativo nas configurações de firewall.',
   'lan.refresh': 'Atualizar',
   'lan.serviceStoppedHint': 'O serviço remoto não está em execução. Ative o modo remoto novamente para iniciá-lo.',
   'lan.copyLink': 'Copiar link de acesso',
@@ -417,4 +462,7 @@ export const pt = {
   'lan.client.loading': 'Conectando ao DSH remoto…',
   'lan.client.failed': 'Não foi possível carregar este DSH remoto. Verifique se o endereço está acessível ou digite o link de login novamente.',
   'lan.client.retry': 'Tentar novamente',
+  'lan.statusConnecting': 'Conectando',
+  'lan.statusOnline': 'Online',
+  'lan.statusOffline': 'Offline',
 } satisfies Record<DesktopTabsKey, string>

@@ -13,12 +13,17 @@ export interface LanConnection {
   readonly url: string
 }
 
+/** Connection state of an open LAN DSH guest tab. */
+export type LanClientStatus = 'loading' | 'online' | 'offline'
+
 /** Serializable tab state plus login seeds that remain in memory only. */
 export interface DesktopTabsState {
   readonly connections: readonly LanConnection[]
   readonly openIds: readonly string[]
   readonly activeLanId: string | null
   readonly seeds: Readonly<Record<string, string>>
+  /** In-memory guest connection state keyed by connection id; never persisted. */
+  readonly statuses: Readonly<Record<string, LanClientStatus>>
 }
 
 /** Result of adding or renaming a connection. */
@@ -64,7 +69,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function restore(storage: Storage | undefined): DesktopTabsState {
-  const empty: DesktopTabsState = { connections: [], openIds: [], activeLanId: null, seeds: {} }
+  const empty: DesktopTabsState = { connections: [], openIds: [], activeLanId: null, seeds: {}, statuses: {} }
   if (storage === undefined) return empty
   let saved: unknown
   try {
@@ -90,13 +95,13 @@ function restore(storage: Storage | undefined): DesktopTabsState {
   }
   const openIds = saved.openIds.filter((id, index, all): id is string => typeof id === 'string'
     && ids.has(id) && all.indexOf(id) === index)
-  return { connections, openIds, activeLanId: null, seeds: {} }
+  return { connections, openIds, activeLanId: null, seeds: {}, statuses: {} }
 }
 
 /**
- * Owns the named LAN-host list, open tabs, and transient login seeds. The
- * persisted document stores names and addresses only; a login link stays in
- * this instance and is not written to localStorage.
+ * Owns the named LAN-host list, open tabs, transient login seeds, and
+ * in-memory guest statuses. The persisted document stores names and addresses
+ * only; a login link stays in this instance and is not written to localStorage.
  */
 export class DesktopTabsController {
   readonly store: SnapshotStore<DesktopTabsState>
@@ -137,6 +142,7 @@ export class DesktopTabsController {
       openIds: [...state.openIds, id],
       activeLanId: id,
       seeds: seed === undefined ? state.seeds : { ...state.seeds, [id]: seed },
+      statuses: state.statuses,
     })
     this.persist()
     return { ok: true, id }
@@ -189,7 +195,8 @@ export class DesktopTabsController {
     if (index < 0) return state
     const openIds = state.openIds.filter(item => item !== id)
     const activeLanId = state.activeLanId === id ? openIds[0] ?? null : state.activeLanId
-    this.store.set({ ...state, openIds, activeLanId })
+    const statuses = Object.fromEntries(Object.entries(state.statuses).filter(([key]) => key !== id))
+    this.store.set({ ...state, openIds, activeLanId, statuses })
     this.persist()
     return this.getSnapshot()
   }
@@ -203,13 +210,32 @@ export class DesktopTabsController {
     if (!state.connections.some(item => item.id === id)) return
     const openIds = state.openIds.filter(item => item !== id)
     const seeds = Object.fromEntries(Object.entries(state.seeds).filter(([key]) => key !== id))
+    const statuses = Object.fromEntries(Object.entries(state.statuses).filter(([key]) => key !== id))
     this.store.set({
       connections: state.connections.filter(item => item.id !== id),
       openIds,
       activeLanId: state.activeLanId === id ? openIds[0] ?? null : state.activeLanId,
       seeds,
+      statuses,
     })
     this.persist()
+  }
+
+  /**
+   * Record the observed connection state of an open LAN guest.
+   * @param id - Connection identity; only open connections accept a state.
+   * @param status - New state, or undefined to clear it.
+   */
+  setClientStatus(id: string, status: LanClientStatus | undefined): void {
+    const state = this.getSnapshot()
+    if (status === undefined) {
+      if (state.statuses[id] === undefined) return
+      const statuses = Object.fromEntries(Object.entries(state.statuses).filter(([key]) => key !== id))
+      this.store.set({ ...state, statuses })
+      return
+    }
+    if (!state.openIds.includes(id) || state.statuses[id] === status) return
+    this.store.set({ ...state, statuses: { ...state.statuses, [id]: status } })
   }
 
   /**

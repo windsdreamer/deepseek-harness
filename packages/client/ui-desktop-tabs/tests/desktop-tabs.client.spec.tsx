@@ -8,7 +8,7 @@ import type { DesktopTabsState } from '../src/client/lan-connections.ts'
 
 afterEach(cleanup)
 
-const empty: DesktopTabsState = { connections: [], openIds: [], activeLanId: null, seeds: {} }
+const empty: DesktopTabsState = { connections: [], openIds: [], activeLanId: null, seeds: {}, statuses: {} }
 
 function mount(activePanelId: string | null, state: DesktopTabsState = empty) {
   const showCurrent = vi.fn()
@@ -61,16 +61,27 @@ describe('DesktopTabs', () => {
         { id: 'lan-a', name: 'Design PC', url: 'http://10.0.0.20:3080/' },
         { id: 'lan-b', name: 'Test PC', url: 'http://10.0.0.21:3080/' },
         { id: 'lan-c', name: 'Closed PC', url: 'http://10.0.0.22:3080/' },
+        { id: 'lan-d', name: 'Pending PC', url: 'http://10.0.0.23:3080/' },
       ],
-      openIds: ['lan-a', 'lan-b'],
+      openIds: ['lan-a', 'lan-b', 'lan-d'],
       activeLanId: 'lan-b',
       seeds: {},
+      statuses: { 'lan-a': 'online', 'lan-b': 'offline' },
     }
     const { showLanTab, closeLanTab, showLanConnections } = mount('lan-client', state)
     const first = screen.getByRole('tab', { name: 'Design PC' })
     const second = screen.getByRole('tab', { name: 'Test PC' })
     expect(first.getAttribute('aria-selected')).toBe('false')
     expect(second.getAttribute('aria-selected')).toBe('true')
+    const pending = screen.getByRole('tab', { name: 'Pending PC' })
+    expect(first.getAttribute('data-lan-status')).toBe('online')
+    expect(first.getAttribute('title')).toBe('Online')
+    expect(document.getElementById(first.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Online')
+    expect(second.getAttribute('data-lan-status')).toBe('offline')
+    expect(second.getAttribute('title')).toBe('Offline')
+    expect(document.getElementById(second.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Offline')
+    expect(pending.getAttribute('data-lan-status')).toBe('loading')
+    expect(pending.getAttribute('title')).toBe('Connecting')
     expect(screen.queryByRole('tab', { name: 'Closed PC' })).toBeNull()
     fireEvent.click(first)
     expect(showLanTab).toHaveBeenCalledWith('lan-a')

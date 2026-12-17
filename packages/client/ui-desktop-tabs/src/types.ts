@@ -1,10 +1,18 @@
 /** Contract between the Desktop preload and the Desktop-owned remote-service panel. */
 
 /** Effective firewall exposure for the Desktop-owned LAN listener. */
-export interface DesktopLanServiceFirewallState {
-  readonly exists: boolean
-  readonly enabled: boolean
-}
+export type DesktopLanServiceFirewallState =
+  | {
+    /** The Desktop main process manages an inbound allowance for the LAN port. */
+    readonly kind: 'managed'
+    readonly exists: boolean
+    readonly enabled: boolean
+  }
+  | {
+    /** The OS manages incoming access per application; `enabled` is the system firewall's global state. */
+    readonly kind: 'system'
+    readonly enabled: boolean
+  }
 
 /** Safe status projection of the Desktop-owned LAN DSH service. */
 export interface DesktopLanServiceStatus {
@@ -18,7 +26,7 @@ export interface DesktopLanServiceStatus {
 }
 
 /** Classified failures from the Desktop-owned remote-service bridge. */
-export type DesktopLanServiceErrorCode = 'unavailable' | 'timeout' | 'invalid-response' | 'rejected'
+export type DesktopLanServiceErrorCode = 'unavailable' | 'timeout' | 'invalid-response' | 'rejected' | 'unsupported'
 
 /** Failure returned without exposing arbitrary response fields or credentials. */
 export interface DesktopLanServiceError {

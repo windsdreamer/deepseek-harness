@@ -17,6 +17,7 @@ import type {
 const DEFAULT_PORT = 3080
 const FIREWALL_RULE = 'DSH Web LAN'
 const FIREWALL_CHECK_INTERVAL = 15000
+const MACOS_FIREWALL = '/usr/libexec/ApplicationFirewall/socketfilterfw'
 type PipedChild = ChildProcessByStdio<null, Readable, Readable>
 
 const FIREWALL_STATUS_SCRIPT = [
@@ -58,7 +59,7 @@ export interface DesktopLanServiceOptions {
   readonly powershellPath?: string
   /** Address discovery override for tests and constrained hosts. */
   readonly findAddress?: () => Promise<string | undefined>
-  /** Firewall inspection/preparation override; defaults to the hidden Windows helper. */
+  /** Firewall inspection/preparation override; defaults to the platform helper. */
   readonly firewall?: {
     read(): Promise<DesktopLanServiceFirewallState>
     ensure(): Promise<void>
@@ -125,6 +126,16 @@ function isPrivateIPv4(address: string): boolean {
       || (parts[0] === 172 && second !== undefined && second >= 16 && second <= 31))
 }
 
+function supportsLanService(platform: NodeJS.Platform): boolean {
+  return platform === 'win32' || platform === 'darwin'
+}
+
+function initialFirewallState(platform: NodeJS.Platform): DesktopLanServiceFirewallState {
+  return platform === 'darwin'
+    ? { kind: 'system', enabled: false }
+    : { kind: 'managed', exists: false, enabled: false }
+}
+
 function defaultRouteAddress(): Promise<string | undefined> {
   return new Promise((resolve) => {
     let done = false
@@ -157,8 +168,8 @@ function quotePowerShell(value: string): string {
 }
 
 /**
- * Owns the desired LAN mode and the firewall allowance. The Host owns the
- * socket; this bridge never starts a second DSH process.
+ * Owns the desired LAN mode and any platform firewall preparation. The Host
+ * owns the socket; this bridge never starts a second DSH process.
  */
 export class DesktopLanServiceBridge {
   private readonly port: number
@@ -167,7 +178,7 @@ export class DesktopLanServiceBridge {
   private readonly findAddress: () => Promise<string | undefined>
   private readonly firewallOps: NonNullable<DesktopLanServiceOptions['firewall']>
   private desiredEnabled = false
-  private firewall: DesktopLanServiceFirewallState = { exists: false, enabled: false }
+  private firewall: DesktopLanServiceFirewallState
   private lastFirewallCheck = 0
   private host: DesktopLanServiceHost | undefined
   private serial: Promise<unknown> = Promise.resolve()
@@ -176,6 +187,7 @@ export class DesktopLanServiceBridge {
   constructor(private readonly options: DesktopLanServiceOptions) {
     this.port = options.port ?? DEFAULT_PORT
     this.platform = options.platform ?? process.platform
+    this.firewall = initialFirewallState(this.platform)
     this.findAddress = options.findAddress ?? findLanAddress
     this.firewallOps = options.firewall ?? {
       read: () => this.readSystemFirewall(),
@@ -204,12 +216,12 @@ export class DesktopLanServiceBridge {
 
   /**
    * Restore a previously enabled mode after a Host becomes ready. A missing
-   * firewall allowance never raises an unsolicited UAC prompt here.
+   * firewall allowance never raises an unsolicited elevation prompt here.
    * @returns after the Host listener is restored or an unusable saved desire is cleared.
    */
   async restoreHost(): Promise<void> {
     if (!this.desiredEnabled || this.host === undefined) return
-    if (this.platform !== 'win32') {
+    if (!supportsLanService(this.platform)) {
       this.desiredEnabled = false
       await this.persist()
       return
@@ -217,7 +229,9 @@ export class DesktopLanServiceBridge {
     try {
       await this.enqueue(async () => {
         await this.refreshFirewall(true)
-        if (!this.firewall.enabled) throw new Error('The firewall allowance is not prepared.')
+        if (this.firewall.kind === 'managed' && !this.firewall.enabled) {
+          throw new Error('The firewall allowance is not prepared.')
+        }
         const address = await this.findAddress()
         if (address === undefined) throw new Error('No LAN IPv4 address is available.')
         await this.host?.enableLanAccess(address, this.port)
@@ -233,14 +247,15 @@ export class DesktopLanServiceBridge {
    * @returns A credential-free status projection.
    */
   async status(): Promise<DesktopLanServiceResult<DesktopLanServiceStatus>> {
-    const bindIp = await this.findAddress()
-    await this.refreshFirewall(false)
-    let observed: DesktopHostLanAccessSnapshot | undefined
-    if (this.host !== undefined) {
-      try { observed = await this.host.lanAccessStatus() } catch (_hostUnavailable) { observed = undefined }
-    }
+    const observedTask = this.host === undefined
+      ? Promise.resolve(undefined)
+      : this.host.lanAccessStatus().catch(() => undefined)
+    const [bindIp, , observed] = await Promise.all([
+      this.findAddress(),
+      this.refreshFirewall(false),
+      observedTask,
+    ])
     const listening = observed?.listening === true
-    const firewall = this.desiredEnabled ? this.firewall : { exists: false, enabled: false }
     return {
       ok: true,
       value: {
@@ -248,7 +263,7 @@ export class DesktopLanServiceBridge {
         listening,
         bindIp: observed?.bindIp ?? bindIp ?? '',
         port: observed?.port ?? this.port,
-        firewall,
+        firewall: this.observedFirewall(),
         serviceRunning: listening,
       },
     }
@@ -286,16 +301,18 @@ export class DesktopLanServiceBridge {
         }
         return await this.status()
       }
-      if (this.platform !== 'win32') return failure('rejected', 'The remote service is supported on Windows only.')
+      if (!supportsLanService(this.platform)) return failure('unsupported')
       if (this.host === undefined) return failure('unavailable')
       const host = this.host
       try {
         await this.refreshFirewall(true)
-        if (!this.firewall.enabled) {
+        if (this.firewall.kind === 'managed' && !this.firewall.enabled) {
           await this.ensureFirewall()
           await this.refreshFirewall(true)
         }
-        if (!this.firewall.enabled) throw new Error('The Windows firewall allowance was not applied.')
+        if (this.firewall.kind === 'managed' && !this.firewall.enabled) {
+          throw new Error('The Windows firewall allowance was not applied.')
+        }
         const address = await this.findAddress()
         if (address === undefined) throw new Error('No LAN IPv4 address is available.')
         await host.enableLanAccess(address, this.port)
@@ -324,13 +341,19 @@ export class DesktopLanServiceBridge {
   }
 
   private async refreshFirewall(force: boolean): Promise<void> {
-    if (this.platform !== 'win32') return
     if (!force && Date.now() - this.lastFirewallCheck < FIREWALL_CHECK_INTERVAL) return
     this.firewall = await this.firewallOps.read()
     this.lastFirewallCheck = Date.now()
   }
 
+  private observedFirewall(): DesktopLanServiceFirewallState {
+    if (this.firewall.kind === 'system') return this.firewall
+    return this.desiredEnabled ? this.firewall : { kind: 'managed', exists: false, enabled: false }
+  }
+
   private async readSystemFirewall(): Promise<DesktopLanServiceFirewallState> {
+    if (this.platform === 'darwin') return await this.readMacosFirewall()
+    if (this.platform !== 'win32') return { kind: 'managed', exists: false, enabled: false }
     const result = await runHidden(this.powershell,
       ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', FIREWALL_STATUS_SCRIPT], 10000)
     if (result.code !== 0) return this.firewall
@@ -339,12 +362,20 @@ export class DesktopLanServiceBridge {
     try {
       const parsed: unknown = JSON.parse(line)
       if (isRecord(parsed) && typeof parsed.exists === 'boolean' && typeof parsed.enabled === 'boolean') {
-        return { exists: parsed.exists, enabled: parsed.enabled }
+        return { kind: 'managed', exists: parsed.exists, enabled: parsed.enabled }
       }
     } catch (_invalidFirewallReport) {
       // Status keeps the last known firewall state when the helper report is malformed.
     }
     return this.firewall
+  }
+
+  private async readMacosFirewall(): Promise<DesktopLanServiceFirewallState> {
+    const result = await runHidden(MACOS_FIREWALL, ['--getglobalstate'], 5000)
+    if (result.code !== 0) return this.firewall
+    const state = /\(State = ([01])\)/u.exec(result.stdout.trim())
+    if (state === null) return this.firewall
+    return { kind: 'system', enabled: state[1] === '1' }
   }
 
   private async ensureFirewall(): Promise<void> {
@@ -353,6 +384,7 @@ export class DesktopLanServiceBridge {
   }
 
   private async ensureSystemFirewall(): Promise<void> {
+    if (this.platform !== 'win32') return
     const encoded = Buffer.from(FIREWALL_ENSURE_SCRIPT, 'utf16le').toString('base64')
     const file = quotePowerShell(this.powershell)
     const outer = [

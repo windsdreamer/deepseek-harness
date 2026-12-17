@@ -1,7 +1,7 @@
 /** Local controls for the DSH Web listener owned by the Desktop main process. */
 import { useEffect, useRef, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { DesktopLanServiceError, DesktopLanServiceStatus } from '../types.ts'
+import type { DesktopLanServiceError } from '../types.ts'
 import type { LanServicePanelInjected } from './contract.ts'
 import css from './LanServicePanel.module.css'
 
@@ -17,6 +17,8 @@ function failureMessage(t: LanServicePanelProps['t'], error: DesktopLanServiceEr
       return t('lan.unavailable')
     case 'timeout':
       return t('lan.timeout')
+    case 'unsupported':
+      return t('lan.unsupported')
     case 'rejected':
       return error.message === undefined ? t('lan.rejected') : `${t('lan.rejected')} ${error.message}`
     default:
@@ -25,39 +27,27 @@ function failureMessage(t: LanServicePanelProps['t'], error: DesktopLanServiceEr
 }
 
 /**
- * Show the observed state and persist the remote-mode intent. The Desktop
- * main process coordinates firewall changes, while the current Desktop Host
- * owns the additional LAN listener and performs no visible administration.
- * @param props - Local bridge and remote-service copy.
+ * Show the retained observed state and persist the remote-mode intent. The
+ * controller keeps the last status across panel mounts; the Desktop main
+ * process coordinates firewall changes, while the current Desktop Host owns
+ * the additional LAN listener and performs no visible administration.
+ * @param props - Cached remote-service state, injected operations, and copy.
  * @returns The remote-service page in the main content area.
  */
-export function LanServicePanel({ t, bridge }: LanServicePanelProps) {
-  const [status, setStatus] = useState<DesktopLanServiceStatus>()
-  const [failure, setFailure] = useState<DesktopLanServiceError>()
-  const [busy, setBusy] = useState(false)
+export function LanServicePanel({ t, useService, refresh, setRemoteMode, copyLoginLink }: LanServicePanelProps) {
+  const { status, failure, busy } = useService(snapshot => snapshot)
   const [copied, setCopied] = useState(false)
   const alive = useRef(true)
 
   useEffect(() => {
     alive.current = true
-    const refresh = async (): Promise<void> => {
-      const result = await bridge.status()
-      if (!alive.current) return
-      if (result.ok) {
-        setStatus(result.value)
-        setFailure(undefined)
-      } else {
-        setStatus(undefined)
-        setFailure(result.error)
-      }
-    }
     void refresh()
     const timer = setInterval(() => { void refresh() }, 5000)
     return () => {
       alive.current = false
       clearInterval(timer)
     }
-  }, [bridge])
+  }, [refresh])
 
   useEffect(() => {
     if (!copied) return
@@ -67,30 +57,22 @@ export function LanServicePanel({ t, bridge }: LanServicePanelProps) {
 
   const toggle = async (): Promise<void> => {
     if (status === undefined || busy) return
-    setBusy(true)
-    setFailure(undefined)
-    const result = await bridge.setRemoteMode(!status.remoteMode)
-    if (!alive.current) return
-    if (result.ok) setStatus(result.value)
-    else setFailure(result.error)
-    setBusy(false)
+    await setRemoteMode(!status.remoteMode)
   }
 
-  const copyLoginLink = async (): Promise<void> => {
-    const result = await bridge.copyLoginLink()
+  const copy = async (): Promise<void> => {
+    const ok = await copyLoginLink()
     if (!alive.current) return
-    if (result.ok) {
-      setCopied(true)
-      setFailure(undefined)
-    } else {
-      setFailure(result.error)
-    }
+    if (ok) setCopied(true)
   }
 
-  const firewallOpen = status !== undefined && status.firewall.exists && status.firewall.enabled
+  const firewall = status?.firewall
+  const firewallOpen = firewall?.kind === 'managed' && firewall.enabled
+  const firewallRequired = firewall?.kind === 'managed' && !firewall.enabled
+  const systemFirewallOn = firewall?.kind === 'system' && firewall.enabled
   const applying = status !== undefined && (status.remoteMode
-    ? !status.listening || !firewallOpen
-    : status.listening || status.firewall.exists)
+    ? !status.listening || firewallRequired
+    : status.listening || (firewall?.kind === 'managed' && firewall.exists))
 
   return (
     <div className={css.page} data-lan-service-panel="">
@@ -102,7 +84,7 @@ export function LanServicePanel({ t, bridge }: LanServicePanelProps) {
           </div>
           <div className={css.actions}>
             {status?.listening === true && (
-              <button type="button" className={css.refresh} disabled={busy} onClick={() => { void copyLoginLink() }}>
+              <button type="button" className={css.refresh} disabled={busy} onClick={() => { void copy() }}>
                 {copied ? t('lan.linkCopied') : t('lan.copyLink')}
               </button>
             )}
@@ -111,14 +93,7 @@ export function LanServicePanel({ t, bridge }: LanServicePanelProps) {
               className={css.refresh}
               aria-label={t('lan.refresh')}
               disabled={busy}
-              onClick={() => {
-                setFailure(undefined)
-                void bridge.status().then((result) => {
-                  if (!alive.current) return
-                  if (result.ok) setStatus(result.value)
-                  else { setStatus(undefined); setFailure(result.error) }
-                })
-              }}
+              onClick={() => { void refresh() }}
             >
               {t('lan.refresh')}
             </button>
@@ -172,11 +147,16 @@ export function LanServicePanel({ t, bridge }: LanServicePanelProps) {
               </div>
               <div className={css.fact}>
                 <dt>{t('lan.firewall')}</dt>
-                <dd data-lan-firewall-state={firewallOpen ? 'open' : 'closed'}>
-                  {firewallOpen ? t('lan.firewallOpen') : t('lan.firewallClosed')}
+                <dd data-lan-firewall-state={status.firewall.kind === 'system' ? 'system' : firewallOpen ? 'open' : 'closed'}>
+                  {status.firewall.kind === 'system'
+                    ? t('lan.firewallSystem')
+                    : firewallOpen ? t('lan.firewallOpen') : t('lan.firewallClosed')}
                 </dd>
               </div>
             </dl>
+            {systemFirewallOn && (
+              <p className={css.hint}>{t('lan.firewallSystemHint')}</p>
+            )}
           </>
         )}
       </div>

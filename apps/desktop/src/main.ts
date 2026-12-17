@@ -763,6 +763,8 @@ async function main(): Promise<void> {
   const manifest: unknown = JSON.parse(await readFile(join(app.getAppPath(), 'package.json'), 'utf8'))
   const defaultChannel = typeof manifest === 'object' && manifest !== null
     && 'dshDesktopUpdateChannel' in manifest && manifest.dshDesktopUpdateChannel === 'develop' ? 'develop' : 'stable'
+  const updateCheckOnly = typeof manifest === 'object' && manifest !== null
+    && 'dshDesktopUpdateMode' in manifest && manifest.dshDesktopUpdateMode === 'check-only'
   const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), defaultChannel)
   const initialChannel = await channelSettings.load()
   let configVersion: DesktopUpdateConfigVersion = initialChannel.kind === 'ready' ? initialChannel.configVersion : '0'
@@ -840,6 +842,7 @@ async function main(): Promise<void> {
     updateChannel,
     undefined,
     () => ({ configVersion, unlocked: channelState?.unlocked ?? false, bundledDshVersion: readBundledDshVersion() }),
+    updateCheckOnly,
   )
 
   if (initialChannel.kind === 'error') updates.suspendConfiguration(initialChannel.error.path)
@@ -1205,6 +1208,15 @@ async function main(): Promise<void> {
           await ordinaryMessageBox({ type: 'info', title: locale.messages.updateCheckTitle,
             message: locale.messages.updateCurrent,
             detail: formatDesktopMessage(locale.messages.updateCurrentDetail, { version: app.getVersion() }) })
+          return
+        }
+        if (updateCheckOnly) {
+          if (state.phase === 'available' && state.version !== undefined) {
+            await ordinaryMessageBox({ type: 'info', title: locale.messages.updateCheckTitle,
+              message: formatDesktopMessage(locale.messages.updateAvailable, { version: state.version }),
+              detail: locale.messages.updateCheckOnlyDetail,
+              buttons: [locale.messages.updateClose], cancelId: 0 })
+          }
           return
         }
         if (state.phase === 'ready' || (state.phase === 'error' && state.failedOperation === 'install')) {

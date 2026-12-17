@@ -34,6 +34,7 @@ import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runt
 import { prepareWindowsAsarUnpack, verifyWindowsAsarUnpack } from './windows-asar-unpack.mjs'
 import { recordPackagingEvent } from './packaging-run.mjs'
 import {
+  resolveLocalMacOSUpdateFeed,
   resolveMacOSAppUpdateFeed,
   verifyMacOSAppUpdateConfig,
   writeMacOSAppUpdateConfig,
@@ -109,6 +110,10 @@ export function createElectronBuilderConfig(
     installWindowsNsisBootstrapSigner({ sign: windowsSigner })
   }
   const update = unsigned ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
+  if (!unsigned && env.DSH_DESKTOP_LOCAL_UPDATE_FEED?.trim()) {
+    throw new Error('desktop local update feed: DSH_DESKTOP_LOCAL_UPDATE_FEED is only valid for local unsigned macOS builds')
+  }
+  const localUpdateFeed = unsigned ? resolveLocalMacOSUpdateFeed(env, resolvedPlatform, resolvedArch) : undefined
   if (preparedRuntime !== undefined) buildPaths.dsh = preparedRuntime
   // electron-builder merges extraMetadata into the packaged manifest, so a build version here reaches
   // the artifact names, the update feed, and the installed app.getVersion() the updater compares against.
@@ -120,7 +125,8 @@ export function createElectronBuilderConfig(
     protocols: [{ name: 'DeepSeek Harness', schemes: ['dsh'] }],
     extraMetadata: {
       dshDesktopAppId: appId,
-      dshDesktopUpdateChannel: update?.channel ?? resolveDesktopUpdateChannel(env),
+      dshDesktopUpdateChannel: update?.channel ?? localUpdateFeed?.channel ?? resolveDesktopUpdateChannel(env),
+      ...(localUpdateFeed === undefined ? {} : { dshDesktopUpdateMode: 'check-only' }),
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },
@@ -182,6 +188,7 @@ export function createElectronBuilderConfig(
       extendInfo: {
         CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'],
         NSMicrophoneUsageDescription: 'DeepSeek Harness uses your microphone to transcribe speech into message drafts.',
+        NSLocalNetworkUsageDescription: 'DeepSeek Harness uses your local network to connect to DSH services on other devices for LAN client tabs.',
       },
       // Ad-hoc signing keeps the modified Electron executable runnable without a Developer ID.
       identity: unsigned ? '-' : macOSSigning?.signingIdentity,
@@ -217,9 +224,11 @@ export function createElectronBuilderConfig(
     afterPack: async context => {
       const { verifyDesktopRuntime } = await import('../lib/types/runtime-tree.js')
       const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
-      if (resolvedPlatform === 'darwin' && update !== undefined) {
-        await writeMacOSAppUpdateConfig(resourcesDir, resolveMacOSAppUpdateFeed(context.packager.config.publish),
-          context.packager.appInfo.updaterCacheDirName)
+      if (resolvedPlatform === 'darwin' && (update !== undefined || localUpdateFeed !== undefined)) {
+        const feed = localUpdateFeed ?? resolveMacOSAppUpdateFeed(context.packager.config.publish)
+        await writeMacOSAppUpdateConfig(resourcesDir, feed, context.packager.appInfo.updaterCacheDirName)
+        await verifyMacOSAppUpdateConfig(join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`),
+          feed, context.packager.appInfo.updaterCacheDirName)
       }
       await verifyDesktopRuntime(buildPaths.dsh, productVersion, { platform: resolvedPlatform, arch: resolvedArch })
       // Unsigned Windows builds skip electron-builder's afterSign hook.

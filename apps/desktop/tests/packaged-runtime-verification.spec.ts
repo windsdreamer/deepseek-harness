@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 const { verifyDesktopRuntime } = vi.hoisted(() => ({
@@ -54,5 +57,42 @@ describe('packaged runtime verification', () => {
     expect(config.extraMetadata).toMatchObject({ version: `${productVersion}.20260921.1` })
     await config.afterPack(CONTEXT as never)
     expect(verifyDesktopRuntime.mock.calls[0]?.[1]).toBe(productVersion)
+  })
+
+  it('embeds an opt-in check-only macOS feed without publish metadata or mandatory policy', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-check-only-package-'))
+    try {
+      const appOutDir = join(root, 'app')
+      const resourcesDir = join(appOutDir, 'DeepSeek Harness.app', 'Contents', 'Resources')
+      await mkdir(resourcesDir, { recursive: true })
+      const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
+      const config = createElectronBuilderConfig({
+        DSH_DESKTOP_APP_ID: 'com.deepseek.harness',
+        DSH_DESKTOP_UNSIGNED: '1',
+        DSH_DESKTOP_TARGET_PLATFORM: 'darwin',
+        DSH_DESKTOP_TARGET_ARCH: 'arm64',
+        DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official',
+      }, 'darwin', 'arm64')
+      expect(config.publish).toBeNull()
+      expect(config.extraMetadata).toMatchObject({ dshDesktopUpdateMode: 'check-only', dshDesktopUpdateChannel: 'stable' })
+      expect(config.extraMetadata).not.toHaveProperty('dshMandatoryUpdatePolicy')
+      expect(config.mac).toMatchObject({ target: ['dmg'] })
+      expect(config.dmg).toMatchObject({ writeUpdateInfo: false })
+      await config.afterPack({
+        appOutDir,
+        packager: {
+          getResourcesDir: () => resourcesDir,
+          appInfo: { productFilename: 'DeepSeek Harness', updaterCacheDirName: 'fixture-updater' },
+          config: { publish: null },
+        },
+      } as never)
+      const embedded = await readFile(join(resourcesDir, 'app-update.yml'), 'utf8')
+      expect(embedded).toContain('provider: generic')
+      expect(embedded).toContain('url: https://download.deepseek.com/dsh-desk/feeds/mac-arm64/')
+      expect(embedded).toContain('channel: stable')
+      expect(embedded).toContain('updaterCacheDirName: fixture-updater')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })

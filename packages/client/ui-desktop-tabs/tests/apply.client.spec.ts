@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DesktopTabs } from '../src/client/DesktopTabs.tsx'
-import type { DesktopTabsInjected, LanConnectionsPanelInjected } from '../src/client/contract.ts'
+import type {
+  DesktopTabsInjected,
+  LanClientsInjected,
+  LanConnectionsPanelInjected,
+  LanServicePanelInjected,
+} from '../src/client/contract.ts'
 import { LanClientBackdrop, LanClientsOverlay } from '../src/client/LanClientsOverlay.tsx'
 import { LanConnectionsPanel } from '../src/client/LanConnectionsPanel.tsx'
 import { LanServicePanel } from '../src/client/LanServicePanel.tsx'
@@ -36,7 +41,21 @@ function context() {
   }
 }
 
-const bridge = { status: vi.fn(), setRemoteMode: vi.fn() }
+const bridge = {
+  status: vi.fn(async () => ({
+    ok: true as const,
+    value: {
+      remoteMode: false,
+      listening: false,
+      bindIp: '',
+      port: 3080,
+      firewall: { kind: 'managed' as const, exists: false, enabled: false },
+      serviceRunning: false,
+    },
+  })),
+  setRemoteMode: vi.fn(),
+  copyLoginLink: vi.fn(async () => ({ ok: true as const, value: null })),
+}
 
 describe('ui-desktop-tabs apply', () => {
   it('requires slots, locale, and layout', () => {
@@ -51,7 +70,7 @@ describe('ui-desktop-tabs apply', () => {
     expect(b.injectSlot).not.toHaveBeenCalled()
   })
 
-  it('registers the tabs, manager, clients, and switch targets only in the Desktop shell', () => {
+  it('registers the tabs, manager, clients, and switch targets only in the Desktop shell', async () => {
     vi.stubGlobal('dshDesktop', { lanService: bridge })
     const b = context()
     apply(b.ctx)
@@ -86,8 +105,15 @@ describe('ui-desktop-tabs apply', () => {
     expect(state.connections).toEqual([{ id: added.id, name: 'Office PC', url: 'http://10.0.0.20:3080/' }])
     expect(state.openIds).toEqual([added.id])
     expect(state.seeds[added.id]).toBe('http://10.0.0.20:3080/?token=memory-only')
+    const clients = registrations[4]?.[0].inject?.() as LanClientsInjected
+    clients.setClientStatus(added.id, 'online')
+    expect(show.hooks.tabs.getSnapshot().statuses[added.id]).toBe('online')
     show.closeLanTab(added.id)
     expect(show.hooks.tabs.getSnapshot().connections).toHaveLength(1)
     expect(show.hooks.tabs.getSnapshot().openIds).toEqual([])
+    expect(show.hooks.tabs.getSnapshot().statuses).toEqual({})
+    const service = registrations[0]?.[0].inject?.() as LanServicePanelInjected
+    await vi.waitFor(() => { expect(service.hooks.service.getSnapshot().status).toBeDefined() })
+    expect(service.hooks.service.getSnapshot().status?.port).toBe(3080)
   })
 })

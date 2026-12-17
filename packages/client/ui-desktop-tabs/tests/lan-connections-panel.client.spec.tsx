@@ -9,7 +9,7 @@ import type { DesktopTabsState, LanConnectionResult } from '../src/client/lan-co
 afterEach(cleanup)
 
 function state(partial: Partial<DesktopTabsState> = {}): DesktopTabsState {
-  return { connections: [], openIds: [], activeLanId: null, seeds: {}, ...partial }
+  return { connections: [], openIds: [], activeLanId: null, seeds: {}, statuses: {}, ...partial }
 }
 
 function mount(current = state()) {

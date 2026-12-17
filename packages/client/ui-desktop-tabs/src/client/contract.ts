@@ -2,8 +2,8 @@
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { DesktopBrowserBridge } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
-import type { DesktopLanServiceBridge } from '../types.ts'
-import type { DesktopTabsState, LanConnectionResult } from './lan-connections.ts'
+import type { DesktopTabsState, LanClientStatus, LanConnectionResult } from './lan-connections.ts'
+import type { LanServiceViewState } from './lan-service.ts'
 
 /** Key of the local main panel that hosts the remote-service view. */
 export const REMOTE_SERVICE_PANEL_ID = 'lan-service' as MainPanelId
@@ -30,9 +30,16 @@ export interface DesktopTabsInjected {
   readonly closeLanTab: (id: string) => void
 }
 
-/** Desktop-owned remote-service bridge injected into the panel. */
+/** Remote-service operations and cached state injected into the panel. */
 export interface LanServicePanelInjected {
-  readonly bridge: DesktopLanServiceBridge
+  /** Cached status and failure retained across panel mounts. */
+  readonly hooks: { readonly service: ObservableSnapshot<LanServiceViewState> }
+  /** Refresh the observed remote-service status. */
+  readonly refresh: () => Promise<void>
+  /** Persist the desired remote mode and update the cached status. */
+  readonly setRemoteMode: (enabled: boolean) => Promise<void>
+  /** Copy the current LAN login link to the clipboard. */
+  readonly copyLoginLink: () => Promise<boolean>
 }
 
 /** Operations and shared state injected into the LAN connections manager. */
@@ -48,4 +55,6 @@ export interface LanConnectionsPanelInjected {
 export interface LanClientsInjected {
   readonly hooks: { readonly tabs: ObservableSnapshot<DesktopTabsState> }
   readonly browser: DesktopBrowserBridge | undefined
+  /** Record the observed connection state of an open LAN guest. */
+  readonly setClientStatus: (id: string, status: LanClientStatus | undefined) => void
 }

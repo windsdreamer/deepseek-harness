@@ -253,7 +253,7 @@ Use the dedicated guides for build and release operations. Shared Windows runner
 - [Desktop packaging](packaging/README.md): local and Actions builds, versions, deployment settings, artifacts, logs and verification.
 - [Windows signing and runner operations](windows-signing/README.md): machine setup, accepted isolation risks, signing credentials, token failures and cache maintenance.
 - [Desktop publication](publishing/README.md): upload credentials, release identity, fixed downloads, update feeds and upload recovery.
-- [Desktop update detection without installing updates](docs/update-check-only/README.md): platform scope, official feeds and the proposed check-only mode for local builds.
+- [Desktop update detection without installing updates](docs/update-check-only/README.md): platform scope, official feeds and the check-only mode for local unsigned macOS builds.
 - [Publisher workspace](../desktop-publisher/README.md): dependency ownership and isolated rollout installation.
 
 <a id="windows-uninstall-rules"></a>

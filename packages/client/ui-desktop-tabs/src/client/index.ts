@@ -13,7 +13,8 @@ import {
   type LanConnectionsPanelInjected,
   type LanClientsInjected,
 } from './contract.ts'
-import { DesktopTabsController } from './lan-connections.ts'
+import { DesktopTabsController, type LanClientStatus } from './lan-connections.ts'
+import { LanServiceController } from './lan-service.ts'
 import { DesktopTabs } from './DesktopTabs.tsx'
 import { LanClientBackdrop, LanClientsOverlay } from './LanClientsOverlay.tsx'
 import { LanConnectionsPanel } from './LanConnectionsPanel.tsx'
@@ -44,6 +45,9 @@ export function apply(ctx: ClientContext): void {
   if (bridge === undefined) return
   ctx.effect(() => ctx.locale.register('desktopTabs', { zh, en, ja, es, fr, de, ru, pt }), 'ui-desktop-tabs: dictionaries')
   const tabs = new DesktopTabsController()
+  const service = new LanServiceController(bridge)
+  void service.refresh()
+  ctx.effect(() => () => { service.dispose() }, 'ui-desktop-tabs: remote service')
 
   const showLanTab = (id: string): void => {
     if (tabs.open(id)) ctx.layout.selectPanel(LAN_CLIENT_PANEL_ID)
@@ -74,7 +78,12 @@ export function apply(ctx: ClientContext): void {
     name: 'main',
     key: REMOTE_SERVICE_PANEL_ID,
     locale: 'desktopTabs',
-    inject: () => ({ bridge }),
+    inject: () => ({
+      hooks: { service: service.store },
+      refresh: () => service.refresh(),
+      setRemoteMode: (enabled: boolean) => service.setRemoteMode(enabled),
+      copyLoginLink: () => service.copyLoginLink(),
+    }),
   }, LanServicePanel))
   ctx.slots.inject('main', () => ctx.slots.register({
     name: 'main',
@@ -111,6 +120,7 @@ export function apply(ctx: ClientContext): void {
     inject: (): LanClientsInjected => ({
       hooks: { tabs: tabs.store },
       browser: desktop?.browser,
+      setClientStatus: (id: string, status: LanClientStatus | undefined) => { tabs.setClientStatus(id, status) },
     }),
   }, LanClientsOverlay))
 }

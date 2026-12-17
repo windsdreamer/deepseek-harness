@@ -64,6 +64,45 @@
   white-space: nowrap;
 }
 
+.status {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 4px;
+  corner-shape: round;
+  background: var(--dsw-alias-state-idle-primary);
+}
+
+.status[data-lan-status='loading'] {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.status[data-lan-status='online'] {
+  background: var(--dsw-alias-state-success-primary);
+}
+
+.status[data-lan-status='offline'] {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.tab[data-lan-status='offline'] {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.tab[data-lan-status='offline'].active::after {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .lanTab {
   display: inline-flex;
   flex: none;

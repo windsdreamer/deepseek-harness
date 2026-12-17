@@ -3,26 +3,32 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write apps/desktop/docs/update-check-only/README.md
 /:
-  en: 735f375736c63c23
-  zh: 091e807911888a82
+  en: 0cf7169a8346e3cb
+  zh: 57546ad83929d2c4
 /desktop-update-detection-without-installing-updates:
   en: d647e3a111e8003f
   zh: c77898c6459d2679
 /desktop-update-detection-without-installing-updates/summary:
-  en: 466ef8c11e0b6be1
-  zh: 87e4f0812a0d6784
+  en: 131a5dc541689e28
+  zh: e0fd5fe07c4ab4f7
 /desktop-update-detection-without-installing-updates/platform-scope:
-  en: 860c1879f5a2eabe
-  zh: 843391da9237d325
+  en: 16f8736d422c2f91
+  zh: b4249f286910b413
 /desktop-update-detection-without-installing-updates/current-update-path:
-  en: eaf50fee8b149902
-  zh: 870fe6839030eccb
-/desktop-update-detection-without-installing-updates/proposed-macos-check-only-changes:
-  en: 47b9e0b58adc6bd7
-  zh: 60ad9b77baf9699f
+  en: 18035f332de4ce34
+  zh: c02440882d7b9554
+/desktop-update-detection-without-installing-updates/local-check-only-packaging:
+  en: 3ffe591dc46cb332
+  zh: 2b17cdf5caa05f9f
+/desktop-update-detection-without-installing-updates/check-only-runtime-behavior:
+  en: 58181b4663e187f3
+  zh: 55443093015b4086
+/desktop-update-detection-without-installing-updates/verification-and-acceptance:
+  en: de99e7f1320752f5
+  zh: c2f89dfb7a149280
 /desktop-update-detection-without-installing-updates/windows-exploration-checklist:
-  en: 85793d85ced5dd3f
-  zh: 3e2c095de6c7897f
+  en: 7b419a2fba644380
+  zh: eedff3c7b3388dcb
 /desktop-update-detection-without-installing-updates/linux-status:
-  en: e1049e2abc17b87f
-  zh: caaa591aa533ceb7
+  en: e3df046e83268ad6
+  zh: 39ee9cee2613ddd3

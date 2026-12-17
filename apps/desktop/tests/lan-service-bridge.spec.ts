@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { DesktopLanServiceFirewallState } from '@deepseek-ai/dsh-client-ui-desktop-tabs/types'
 import type { DesktopHostLanAccessSnapshot } from '@deepseek-ai/dsh-desktop-host/types'
 import { DesktopLanServiceBridge, type DesktopLanServiceHost } from '../src/lan-service-bridge.ts'
 
@@ -20,7 +21,17 @@ const enabled: DesktopHostLanAccessSnapshot = {
 }
 const disabled: DesktopHostLanAccessSnapshot = { listening: false, bindIp: null, port: null, origin: null, loginUrl: null }
 
-function fixture(contents?: string, platform: NodeJS.Platform = 'win32') {
+function fixture(
+  contents?: string,
+  platform: NodeJS.Platform = 'win32',
+  firewall: {
+    read(): Promise<DesktopLanServiceFirewallState>
+    ensure(): Promise<void>
+  } = {
+    read: async () => ({ kind: 'managed', exists: true, enabled: true }),
+    ensure: async () => {},
+  },
+) {
   const directory = mkdtempSync(join(tmpdir(), 'dsh-lan-service-'))
   directories.push(directory)
   const stateFile = join(directory, 'lan-service.json')
@@ -29,10 +40,7 @@ function fixture(contents?: string, platform: NodeJS.Platform = 'win32') {
     stateFile,
     platform,
     findAddress: async () => '10.0.0.5',
-    firewall: {
-      read: async () => ({ exists: true, enabled: true }),
-      ensure: async () => {},
-    },
+    firewall,
   })
   return { service, stateFile }
 }
@@ -61,7 +69,7 @@ describe('DesktopLanServiceBridge', () => {
         listening: true,
         bindIp: '10.0.0.5',
         port: 3080,
-        firewall: { exists: true, enabled: true },
+        firewall: { kind: 'managed', exists: true, enabled: true },
         serviceRunning: true,
       },
     })
@@ -93,13 +101,41 @@ describe('DesktopLanServiceBridge', () => {
     expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ version: 1, remoteMode: false })
   })
 
-  it('rejects enabling on non-Windows platforms without calling the Host', async () => {
-    const { service } = fixture(undefined, 'aix')
+  it('enables on macOS without preparing a firewall rule and reports the system firewall state', async () => {
+    const ensure = vi.fn(async () => {})
+    const { service, stateFile } = fixture(undefined, 'darwin', {
+      read: async () => ({ kind: 'system', enabled: true }),
+      ensure,
+    })
+    const host = fakeHost()
+    service.attachHost(host)
+    const result = await service.setRemoteMode(true)
+    expect(ensure).not.toHaveBeenCalled()
+    expect(host.enableLanAccess).toHaveBeenCalledExactlyOnceWith('10.0.0.5', 3080)
+    expect(result.ok && result.value.remoteMode).toBe(true)
+    expect(result.ok && result.value.firewall).toEqual({ kind: 'system', enabled: true })
+    expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({ version: 1, remoteMode: true })
+  })
+
+  it('restores a saved enabled state on macOS after a Host becomes ready', async () => {
+    const { service } = fixture(JSON.stringify({ version: 1, remoteMode: true }), 'darwin', {
+      read: async () => ({ kind: 'system', enabled: false }),
+      ensure: async () => { throw new Error('macOS must not prepare a firewall rule') },
+    })
+    const host = fakeHost()
+    service.attachHost(host)
+    await service.restoreHost()
+    expect(host.enableLanAccess).toHaveBeenCalledExactlyOnceWith('10.0.0.5', 3080)
+    expect((await service.status()).ok).toBe(true)
+  })
+
+  it('rejects enabling on unsupported platforms without calling the Host', async () => {
+    const { service } = fixture(undefined, 'linux')
     const host = fakeHost()
     service.attachHost(host)
     expect(await service.setRemoteMode(true)).toEqual({
       ok: false,
-      error: { code: 'rejected', message: 'The remote service is supported on Windows only.' },
+      error: { code: 'unsupported' },
     })
     expect(host.enableLanAccess).not.toHaveBeenCalled()
   })
