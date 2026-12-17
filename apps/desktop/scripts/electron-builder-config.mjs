@@ -34,10 +34,10 @@ import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runt
 import { prepareWindowsAsarUnpack, verifyWindowsAsarUnpack } from './windows-asar-unpack.mjs'
 import { recordPackagingEvent } from './packaging-run.mjs'
 import {
-  resolveLocalMacOSUpdateFeed,
+  resolveLocalUpdateFeed,
   resolveMacOSAppUpdateFeed,
-  verifyMacOSAppUpdateConfig,
-  writeMacOSAppUpdateConfig,
+  verifyAppUpdateConfig,
+  writeAppUpdateConfig,
 } from './macos-app-update-config.mjs'
 
 /**
@@ -111,9 +111,9 @@ export function createElectronBuilderConfig(
   }
   const update = unsigned ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
   if (!unsigned && env.DSH_DESKTOP_LOCAL_UPDATE_FEED?.trim()) {
-    throw new Error('desktop local update feed: DSH_DESKTOP_LOCAL_UPDATE_FEED is only valid for local unsigned macOS builds')
+    throw new Error('desktop local update feed: DSH_DESKTOP_LOCAL_UPDATE_FEED is only valid for local unsigned builds')
   }
-  const localUpdateFeed = unsigned ? resolveLocalMacOSUpdateFeed(env, resolvedPlatform, resolvedArch) : undefined
+  const localUpdateFeed = unsigned ? resolveLocalUpdateFeed(env, resolvedPlatform, resolvedArch) : undefined
   if (preparedRuntime !== undefined) buildPaths.dsh = preparedRuntime
   // electron-builder merges extraMetadata into the packaged manifest, so a build version here reaches
   // the artifact names, the update feed, and the installed app.getVersion() the updater compares against.
@@ -224,11 +224,13 @@ export function createElectronBuilderConfig(
     afterPack: async context => {
       const { verifyDesktopRuntime } = await import('../lib/types/runtime-tree.js')
       const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
-      if (resolvedPlatform === 'darwin' && (update !== undefined || localUpdateFeed !== undefined)) {
-        const feed = localUpdateFeed ?? resolveMacOSAppUpdateFeed(context.packager.config.publish)
-        await writeMacOSAppUpdateConfig(resourcesDir, feed, context.packager.appInfo.updaterCacheDirName)
-        await verifyMacOSAppUpdateConfig(join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`),
-          feed, context.packager.appInfo.updaterCacheDirName)
+      if (localUpdateFeed !== undefined) {
+        await writeAppUpdateConfig(resourcesDir, localUpdateFeed, context.packager.appInfo.updaterCacheDirName)
+        await verifyAppUpdateConfig(resourcesDir, localUpdateFeed, context.packager.appInfo.updaterCacheDirName)
+      } else if (resolvedPlatform === 'darwin' && update !== undefined) {
+        const feed = resolveMacOSAppUpdateFeed(context.packager.config.publish)
+        await writeAppUpdateConfig(resourcesDir, feed, context.packager.appInfo.updaterCacheDirName)
+        await verifyAppUpdateConfig(resourcesDir, feed, context.packager.appInfo.updaterCacheDirName)
       }
       await verifyDesktopRuntime(buildPaths.dsh, productVersion, { platform: resolvedPlatform, arch: resolvedArch })
       // Unsigned Windows builds skip electron-builder's afterSign hook.

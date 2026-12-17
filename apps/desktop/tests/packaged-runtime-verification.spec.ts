@@ -95,4 +95,32 @@ describe('packaged runtime verification', () => {
       await rm(root, { recursive: true, force: true })
     }
   })
+
+  it('embeds the official check-only Windows feed in unsigned resources', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-check-only-windows-package-'))
+    try {
+      const appOutDir = join(root, 'app')
+      const resourcesDir = join(appOutDir, 'resources')
+      await mkdir(resourcesDir, { recursive: true })
+      const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
+      const config = createElectronBuilderConfig({ ...ENVIRONMENT, DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official' }, 'win32', 'x64')
+      expect(config.publish).toBeNull()
+      expect(config.extraMetadata).toMatchObject({ dshDesktopUpdateMode: 'check-only', dshDesktopUpdateChannel: 'stable' })
+      await config.afterPack({
+        appOutDir,
+        packager: {
+          getResourcesDir: () => resourcesDir,
+          appInfo: { productFilename: 'DeepSeek Harness', updaterCacheDirName: 'fixture-updater' },
+          config: { publish: null },
+        },
+      } as never)
+      const embedded = await readFile(join(resourcesDir, 'app-update.yml'), 'utf8')
+      expect(embedded).toContain('provider: generic')
+      expect(embedded).toContain('url: https://download.deepseek.com/dsh-desk/feeds/win-x64/')
+      expect(embedded).toContain('channel: stable')
+      expect(embedded).toContain('updaterCacheDirName: fixture-updater')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })

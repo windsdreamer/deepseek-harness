@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   createMacOSAppUpdateConfig,
+  resolveLocalUpdateFeed,
   resolveLocalMacOSUpdateFeed,
   resolveMacOSAppUpdateFeed,
   verifyMacOSAppUpdateConfig,
@@ -42,7 +43,14 @@ describe('macOS packaged updater configuration', () => {
         .toThrow(/local update feed/u)
     }
     expect(() => resolveLocalMacOSUpdateFeed({ DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official' }, 'linux', 'x64'))
-      .toThrow(/requires macOS/u)
+      .toThrow(/requires macOS or Windows/u)
+  })
+
+  it('resolves the official check-only feed for local unsigned Windows packages', () => {
+    expect(resolveLocalUpdateFeed({ DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official' }, 'win32', 'x64'))
+      .toEqual({ publicUrl: 'https://download.deepseek.com/dsh-desk/feeds/win-x64/', channel: 'stable' })
+    expect(resolveLocalUpdateFeed({ DSH_DESKTOP_LOCAL_UPDATE_FEED: 'https://updates.example.com/feeds/win-x64/' }, 'win32', 'x64'))
+      .toEqual({ publicUrl: 'https://updates.example.com/feeds/win-x64/', channel: 'stable' })
   })
 
   it('uses the final generic Nightly provider configured for the build', () => {
