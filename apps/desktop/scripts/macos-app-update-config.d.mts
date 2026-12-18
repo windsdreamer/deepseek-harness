@@ -15,6 +15,13 @@ export interface MacOSAppUpdateConfig {
 /** Resolve the one generic macOS feed from the final electron-builder configuration. */
 export function resolveMacOSAppUpdateFeed(publish: unknown): MacOSAppUpdateFeed
 
+/** Resolve an opt-in local check-only feed for an unsigned macOS build. */
+export function resolveLocalMacOSUpdateFeed(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform | string,
+  arch: string,
+): MacOSAppUpdateFeed | undefined
+
 /** Create the electron-updater configuration embedded before code signing. */
 export function createMacOSAppUpdateConfig(
   update: MacOSAppUpdateFeed,
