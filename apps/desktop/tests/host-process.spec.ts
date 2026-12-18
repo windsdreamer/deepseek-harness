@@ -24,6 +24,7 @@ let authenticationReceived = false
 let receivedSecret = ''
 let listening = false
 let published = false
+let lanStatus = { listening: false, bindIp: null, port: null, origin: null, loginUrl: null }
 const publishReady = () => {
   if (!authenticationReceived || !listening || published) return
   published = true
@@ -76,6 +77,16 @@ process.on('message', message => {
     // Ids divisible by three never answer; the others report scheduled work for odd ids.
     if (message.requestId % 3 === 0) return
     process.send({ type: 'quit-inspection', requestId: message.requestId, activeTasks: false, scheduledTasks: message.requestId % 2 === 1 })
+    return
+  }
+  if (message.type === 'lan-access') {
+    if (message.action === 'enable') {
+      lanStatus = { listening: true, bindIp: message.bindIp, port: message.port,
+        origin: 'http://' + message.bindIp + ':' + message.port, loginUrl: 'http://' + message.bindIp + ':' + message.port + '/?token=fixture' }
+    } else if (message.action === 'disable') {
+      lanStatus = { listening: false, bindIp: null, port: null, origin: null, loginUrl: null }
+    }
+    process.send({ type: 'lan-access', requestId: message.requestId, status: lanStatus })
     return
   }
   if (message.type !== 'shutdown') return
@@ -285,6 +296,20 @@ ${HTTP_HOST}`)
     expect(Date.now() - started).toBeGreaterThanOrEqual(QUIT_INSPECTION_DEADLINE_MS - 50)
     expect(await host.inspectQuit()).toEqual({ activeTasks: false, scheduledTasks: false })
   }, 15_000)
+
+  it('correlates LAN listener controls with the Host over private IPC', async () => {
+    const host = hostProcess(projectWithHost())
+    await expect(host.lanAccessStatus()).rejects.toThrow('desktop LAN access: Host is unavailable')
+    await host.start()
+    expect(await host.lanAccessStatus()).toMatchObject({ listening: false, loginUrl: null })
+    expect(await host.enableLanAccess('10.0.0.5', 3080)).toMatchObject({
+      listening: true, bindIp: '10.0.0.5', port: 3080, loginUrl: 'http://10.0.0.5:3080/?token=fixture',
+    })
+    expect(await host.lanAccessStatus()).toMatchObject({ listening: true })
+    expect(await host.disableLanAccess()).toMatchObject({ listening: false })
+    await host.stop()
+    await expect(host.lanAccessStatus()).rejects.toThrow('desktop LAN access: Host is unavailable')
+  })
 
   it.each([
     'process.exit(17)',

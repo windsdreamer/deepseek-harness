@@ -5,6 +5,7 @@ import { DesktopParentAuthentication } from './parent-authentication.ts'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { PlatformSession } from '@deepseek-ai/dsh-deepseek-account'
+import type { DesktopHostLanAccessSnapshot } from '@deepseek-ai/dsh-desktop-host/types'
 import { desktopNodeEnvironment } from './node-environment.ts'
 import { parsePluginOperationRecord, type PluginOperationRecord, type PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
 
@@ -65,6 +66,11 @@ type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent | {
   readonly requestId: number
   readonly activeTasks: boolean
   readonly scheduledTasks: boolean
+  readonly error?: string
+} | {
+  readonly type: 'lan-access'
+  readonly requestId: number
+  readonly status: DesktopHostLanAccessSnapshot | null
   readonly error?: string
 }
 
@@ -139,6 +145,19 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     case 'quit-inspection':
       return Number.isSafeInteger(candidate.requestId) && typeof candidate.activeTasks === 'boolean'
         && typeof candidate.scheduledTasks === 'boolean' && (candidate.error === undefined || typeof candidate.error === 'string')
+    case 'lan-access': {
+      if (!Number.isSafeInteger(candidate.requestId)
+        || (candidate.error !== undefined && typeof candidate.error !== 'string')) return false
+      const status = candidate.status
+      if (status === null) return typeof candidate.error === 'string'
+      if (typeof status !== 'object') return false
+      const value = status as Record<string, unknown>
+      return typeof value.listening === 'boolean'
+        && (value.bindIp === null || typeof value.bindIp === 'string')
+        && (value.port === null || (typeof value.port === 'number' && Number.isSafeInteger(value.port)))
+        && (value.origin === null || typeof value.origin === 'string')
+        && (value.loginUrl === null || typeof value.loginUrl === 'string')
+    }
     default:
       return false
   }
@@ -361,6 +380,33 @@ export class DesktopHostProcess {
     return { activeTasks: response.activeTasks, scheduledTasks: response.scheduledTasks }
   }
 
+  /** Read the LAN listener state owned by the current Host. */
+  async lanAccessStatus(): Promise<DesktopHostLanAccessSnapshot> {
+    const response = await this.control({ type: 'lan-access', action: 'status' }, 10_000,
+      'desktop LAN access: status timed out', 'desktop LAN access')
+    return this.lanResponse(response)
+  }
+
+  /** Ask this Host to open or move its LAN listener. */
+  async enableLanAccess(bindIp: string, port: number): Promise<DesktopHostLanAccessSnapshot> {
+    const response = await this.control({ type: 'lan-access', action: 'enable', bindIp, port }, 15_000,
+      'desktop LAN access: listener start timed out', 'desktop LAN access')
+    return this.lanResponse(response)
+  }
+
+  /** Ask this Host to close only its LAN listener. */
+  async disableLanAccess(): Promise<DesktopHostLanAccessSnapshot> {
+    const response = await this.control({ type: 'lan-access', action: 'disable' }, 10_000,
+      'desktop LAN access: listener stop timed out', 'desktop LAN access')
+    return this.lanResponse(response)
+  }
+
+  private lanResponse(response: DesktopHostControlResponse): DesktopHostLanAccessSnapshot {
+    if (response.type !== 'lan-access') throw new Error('desktop LAN access: Host answered with a different control response')
+    if (response.status === null) throw new Error(response.error ?? 'desktop LAN access: Host returned no listener state')
+    return response.status
+  }
+
   /**
    * @param address - Session-scoped file reference.
    * @param signal - preparation cancellation.
@@ -376,7 +422,10 @@ export class DesktopHostProcess {
 
   private async control(
     request: { readonly type: 'update-tasks'; readonly action: 'inspect' | 'lock' | 'unlock' } | { readonly type: 'quit-inspection' }
-      | { readonly type: 'file-drag-resource'; readonly address: string },
+      | { readonly type: 'file-drag-resource'; readonly address: string }
+      | { readonly type: 'lan-access'; readonly action: 'status' }
+      | { readonly type: 'lan-access'; readonly action: 'enable'; readonly bindIp: string; readonly port: number }
+      | { readonly type: 'lan-access'; readonly action: 'disable' },
     deadlineMs: number, deadlineMessage: string, operation: string, signal?: AbortSignal,
   ): Promise<DesktopHostControlResponse> {
     const child = this.child

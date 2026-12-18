@@ -1,4 +1,5 @@
 import type { FileSaveResult } from '@deepseek-ai/dsh-client-ui-file-actions/types'
+import type { DesktopLanServiceResult, DesktopLanServiceStatus } from '@deepseek-ai/dsh-client-ui-desktop-tabs/types'
 /** Origin-scoped boot, native directory selection, host paths of picked files, and update presentation with native confirmation actions. */
 
 import type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-ai/dsh-client-ui-settings-general/types'
@@ -23,6 +24,14 @@ function createProductApi(): DshDesktopProductApi {
         Promise<{ bytes: Uint8Array; mediaType: string }>,
     },
     browser: createDesktopBrowserBridge(),
+    lanService: {
+      status: () => ipcRenderer.invoke(DESKTOP_IPC.lanServiceStatus) as
+        Promise<DesktopLanServiceResult<DesktopLanServiceStatus>>,
+      setRemoteMode: enabled => ipcRenderer.invoke(DESKTOP_IPC.lanServiceSetRemoteMode, enabled) as
+        Promise<DesktopLanServiceResult<DesktopLanServiceStatus>>,
+      copyLoginLink: () => ipcRenderer.invoke(DESKTOP_IPC.lanServiceCopyLoginLink) as
+        Promise<DesktopLanServiceResult<null>>,
+    },
     fileDrag: {
       prepare: (source, requestId) => ipcRenderer.invoke(DESKTOP_IPC.fileDragPrepare, source, requestId) as
         Promise<FileDragHandle | undefined>,

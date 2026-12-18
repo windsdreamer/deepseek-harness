@@ -63,6 +63,7 @@ const installFixture = installDesktopShortcuts as (
 ) => KeyboardFixture
 type GuestsFixture = {
   acquire(owner: ContentsFixture, workspace: unknown): DesktopBrowserReservation
+  acquirePersistent(owner: ContentsFixture, storageKey: unknown): DesktopBrowserReservation
   release(owner: ContentsFixture, id: unknown): Promise<void>
   bind(window: WindowFixture, attachInput: (guest: ContentsFixture, name: DesktopBrowserLeaseId) => () => void): void
 }
@@ -798,6 +799,22 @@ it('keeps browser guest chord state local and leaves accepted bindings active th
   expect(f.contents.send).toHaveBeenCalledTimes(2)
   expect(f.contents.send).toHaveBeenLastCalledWith(DESKTOP_IPC.shortcutsInput,
     expect.objectContaining({ kind: 'keyboard', code: 'KeyF', secondCode: 'KeyG' }))
+})
+
+it('gives persistent client guests stable hashed partitions without reusing one-shot leases', async () => {
+  const f = await fixture()
+  const guests = new DesktopBrowserGuests(() => undefined) as GuestsFixture
+  const first = guests.acquirePersistent(f.contents, 'http://10.99.150.125:3080/')
+  const second = guests.acquirePersistent(f.contents, 'http://10.99.150.125:3080/')
+  const other = guests.acquirePersistent(f.contents, 'http://10.99.150.126:3080/')
+  expect(first.partition).toMatch(/^persist:dsh-client-tabs-[0-9a-f]{64}$/u)
+  expect(first.partition).toBe(second.partition)
+  expect(first.partition).not.toBe(other.partition)
+  expect(first.lease).not.toBe(second.lease)
+  expect(() => guests.acquirePersistent(f.contents, '')).toThrow('persistent storage identity')
+  await guests.release(f.contents, first.lease)
+  await guests.release(f.contents, second.lease)
+  await guests.release(f.contents, other.lease)
 })
 
 it('delivers Windows Edit actions to the focused browser guest without invoking its custom shortcut', async () => {
