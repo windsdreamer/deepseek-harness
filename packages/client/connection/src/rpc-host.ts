@@ -8,7 +8,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { ClientRequest, RpcId as RpcIdType } from './rpc.ts'
 import { clientRequestSchema } from './rpc-schema.ts'
 import { bridge } from './http-bridge.ts'
-import { isRemoteAuthority, isTrustedApiRequest } from './api-request-trust.ts'
+import { isRemoteAuthority, isRemoteBindHost, isTrustedApiRequest } from './api-request-trust.ts'
 import { API_PATH } from './api-path.ts'
 import { Peer } from './peer.ts'
 import type { ConnectionAuthentication } from './authentication.ts'
@@ -64,7 +64,11 @@ export class HostConnectionService extends Service implements HostConnectionHand
   private readonly interceptors = new Map<string, ConnectionRpcInterceptor>()
   private readonly fetchRoutes = new Map<string, RegisteredFetchRoute>()
 
-  readonly allowsRemoteAuthorities: boolean
+  /** Whether configured trusted hosts or a live non-loopback listener accepts remote authorities. */
+  get allowsRemoteAuthorities(): boolean {
+    const carrier = this.owner.get('webServer')
+    return this.trustedHosts.some(isRemoteAuthority) || (carrier?.boundHosts ?? []).some(isRemoteBindHost)
+  }
 
   /**
    * Provide the Host half over the active HTTP server.
@@ -83,7 +87,6 @@ export class HostConnectionService extends Service implements HostConnectionHand
       this.disposed = true
       await this.browserPeer.dispose()
     }, 'client-connection: Peer scopes')
-    this.allowsRemoteAuthorities = trustedHosts.some(isRemoteAuthority)
     ctx.on('webserver/authorize', (request, policy) => {
       const facts = { ...request, url: request.url.href }
       if (!this.isTrustedRequest(facts)) return { kind: 'deny', status: 403 }
@@ -132,7 +135,10 @@ export class HostConnectionService extends Service implements HostConnectionHand
   /** Check the deployment's request-source policy without credential verification. */
   private isTrustedRequest(request: ConnectionTrustRequest): boolean {
     const carrier = this.owner.get('webServer')
-    return isTrustedApiRequest(request, this.trustedHosts, carrier?.host, carrier?.protocol ?? 'http:')
+    const hosts = carrier?.boundHosts !== undefined && carrier.boundHosts.length > 0
+      ? carrier.boundHosts
+      : [carrier?.host]
+    return hosts.some(host => isTrustedApiRequest(request, this.trustedHosts, host, carrier?.protocol ?? 'http:'))
   }
 
   /**

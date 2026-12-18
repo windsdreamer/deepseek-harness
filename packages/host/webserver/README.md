@@ -56,6 +56,10 @@ Set `compression: 'gzip'` to wrap eligible socket-backed responses without chang
 
 `ctx.webServer.protocol` reads `'http:'` or `'https:'` for the bound listener, so a plugin that keys request policy — a session cookie's `Secure` flag, an origin check — on the transport reads one configuration-derived value instead of inspecting sockets or trusting forwarded headers. Clients still verify the certificate you supplied: this carrier ships no trust store, no HTTP-to-HTTPS redirect, and no HSTS header.
 
+### Additional listeners
+
+`listenAdditional(host, port)` binds a second plain-HTTP listener inside the same service. It shares named routes, upgrade routes, fallback, gzip middleware, and authorization with the configured listener, and returns a `WebListenerHandle` whose `close()` stops and destroys only that listener's connections. `boundHosts` lists the configured address plus every live additional address so source checks can accept each concrete interface. The primary listener remains the one `host`, `port`, `protocol`, and `getOrigin()` describe. Additional listeners require a plain-HTTP primary, reject wildcard or invalid addresses, and live no longer than the service.
+
 ### Registering routes
 
 WebServer events use the emitting WebServer as their Cordis subject. Ordinary listeners receive events only from the same `webServer` isolation; `{ global: true }` explicitly opts out. This applies to request handling, page injection, and entry-URL collection. Custom emitters must pass their WebServer instance as the subject too.
@@ -139,6 +143,7 @@ These limits define where the server is intentionally minimal. They are current 
 
 - **No certificate lifecycle** — `tls` serves the PEM files present at activation: the carrier never provisions, renews, or watches them, and it applies Node's default TLS policy. Replacing a certificate takes a reload.
 - **Credential and source policy need an authorization listener** — the carrier enforces route declarations but verifies no credentials itself. Without a decision, authenticated routes return 503 and anonymous routes remain reachable; an active Connection listener applies source checks to both.
+- **Additional listeners are plain HTTP** — `listenAdditional` shares the primary route and authorization pipeline but opens no TLS listener; binding one requires the primary listener to be plain HTTP too.
 - **Socket options are fixed** — config selects the bind host and port, while backlog and other socket settings remain internal until a deployment needs them.
 
 <a id="dev-note"></a>

@@ -87,6 +87,19 @@ export function isRemoteAuthority(entry: string): boolean {
 }
 
 /**
+ * Whether a concrete listener bind address can serve remote hosts rather than only loopback.
+ * @param bindHost - listener bind literal, with an optional interface zone.
+ * @returns true when the address is concrete and outside loopback.
+ */
+export function isRemoteBindHost(bindHost: string | undefined): boolean {
+  if (bindHost === undefined) return false
+  const zoneAt = bindHost.indexOf('%')
+  const address = zoneAt === -1 ? bindHost : bindHost.slice(0, zoneAt)
+  const url = parseAuthority(address.includes(':') ? `[${address}]` : address)
+  return url !== undefined && !isLoopbackHostname(url.hostname)
+}
+
+/**
  * Whether a parsed authority names the deployment's own bind address. A browser
  * dialing that literal sends it as Host, and accepting it grants nothing
  * further: the literal is no rebinding target, the Origin and cross-site checks

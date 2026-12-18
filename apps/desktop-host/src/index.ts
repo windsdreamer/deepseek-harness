@@ -17,6 +17,7 @@ import { installDesktopUpdateTaskControl } from './update-tasks.ts'
 import { installDesktopQuitInspection } from './quit-inspection.ts'
 import { installPlatformSessionPublisher } from './platform-session.ts'
 import { installOperationDiagnostics } from './operation-diagnostics.ts'
+import { installDesktopHostLanAccess, type DesktopHostLanAccess } from './lan-access.ts'
 import { DesktopAuthenticationEnd, receiveDesktopSecret } from './authentication.ts'
 import * as DesktopAuthentication from '@deepseek-ai/dsh-host-authentication-desktop'
 
@@ -78,6 +79,7 @@ async function main(): Promise<void> {
   const control: {
     updateTasks?: ReturnType<typeof installDesktopUpdateTaskControl>
     quitInspection?: ReturnType<typeof installDesktopQuitInspection>
+    lanAccess?: DesktopHostLanAccess
   } = {}
   const stop = (): Promise<void> => stopping ??= (async () => {
     for (const abort of dragReads.values()) abort.abort()
@@ -135,6 +137,38 @@ async function main(): Promise<void> {
       })().catch((error: unknown) => { console.error(error) })
       return
     }
+    if (message.type === 'lan-access') {
+      const requestId = 'requestId' in message && typeof message.requestId === 'number'
+        && Number.isSafeInteger(message.requestId) ? message.requestId : undefined
+      const action = 'action' in message && typeof message.action === 'string' ? message.action : undefined
+      if (requestId === undefined || (action !== 'status' && action !== 'enable' && action !== 'disable')) return
+      void (async () => {
+        try {
+          if (stopping !== undefined || control.lanAccess === undefined) {
+            throw new Error('desktop LAN access: Host is unavailable')
+          }
+          let status
+          if (action === 'enable') {
+            const bindIp = 'bindIp' in message ? message.bindIp : undefined
+            const port = 'port' in message ? message.port : undefined
+            if (typeof bindIp !== 'string' || typeof port !== 'number'
+              || !Number.isSafeInteger(port) || port < 0 || port > 65535) {
+              throw new Error('desktop LAN access: invalid listener address')
+            }
+            status = await control.lanAccess.enable(bindIp, port)
+          } else if (action === 'disable') {
+            status = await control.lanAccess.disable()
+          } else {
+            status = control.lanAccess.status()
+          }
+          await send({ type: 'lan-access', requestId, status })
+        } catch (error) {
+          await send({ type: 'lan-access', requestId, status: null,
+            error: error instanceof Error ? error.message : String(error) })
+        }
+      })().catch((error: unknown) => { console.error(error) })
+      return
+    }
     if (message.type !== 'update-tasks' || !('requestId' in message) || !Number.isSafeInteger(message.requestId)
       || !('action' in message) || !['inspect', 'lock', 'unlock'].includes(String(message.action))) return
     void (async () => {
@@ -162,6 +196,7 @@ async function main(): Promise<void> {
   installOperationDiagnostics(ctx, record => send({ type: 'plugin-operation', record }), 32, runId)
   control.updateTasks = installDesktopUpdateTaskControl(ctx)
   control.quitInspection = installDesktopQuitInspection(ctx)
+  control.lanAccess = installDesktopHostLanAccess(ctx)
   if (receiverPath !== undefined) ctx.provide('desktopFrameReceiver', { path: receiverPath })
   await ctx.plugin(sharedTexture)
   installPlatformSessionPublisher(ctx, (session) => {
