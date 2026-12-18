@@ -4,9 +4,11 @@ This fork carries a downstream patch set for the Desktop remote-service and LAN 
 
 ## Baseline and branches
 
-- Upstream base: `upstream-base/0.3.0-rc.3` -> `d87fa15ef2` (release 0.3.0-rc.3 sync merge).
-- Downstream branch: `downstream/desktop-lan`.
+- Upstream base: `upstream-base/0.3.0-rc.4` -> `9e7a095561` (upstream `master`, release 0.3.0-rc.4 sync merge).
+- Downstream branch: `downstream/desktop-0.3.0-rc.4`.
+- Previous rc.3 downstream branch (kept for rollback): `downstream/desktop-lan` -> `5c49c28df3`, based on `upstream-base/0.3.0-rc.3` -> `d87fa15ef2`.
 - Backup of the original five-commit branch: `backup/master-lan-20261218`.
+- The fork's `master` mirrors `upstream/master`; do not commit downstream features to `master`.
 - Upstream remote: `upstream` -> `https://github.com/deepseek-ai/deepseek-harness.git`.
 
 ## Patch set
@@ -29,7 +31,7 @@ When a change is generic enough to be accepted upstream, submit it separately fr
 
 ## Build commands
 
-Use a clean checkout of the downstream commit with the pnpm pinned by `packageManager` and a Node installation that includes `include/node` development headers (`pnpm run build` compiles the host Node-API addon). Replace the version with a new `0.3.0-rc.3.YYYYMMDD.N` value for every build.
+Use a clean checkout of the downstream commit with the pnpm pinned by `packageManager` and a Node installation that includes `include/node` development headers (`pnpm run build` compiles the host Node-API addon). Replace the version with a new `0.3.0-rc.4.YYYYMMDD.N` value for every build.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -39,15 +41,15 @@ pnpm --dir apps/desktop run check:package
 
 # macOS arm64, unsigned internal verification build with check-only official update detection
 DSH_DESKTOP_LOCAL_UPDATE_FEED=official \
-  pnpm --dir apps/desktop run package:mac:arm64:unsigned --build-version 0.3.0-rc.3.20261218.2
+  pnpm --dir apps/desktop run package:mac:arm64:unsigned --build-version 0.3.0-rc.4.20261218.1
 
 # macOS arm64, signed build (requires machine preset and Apple credentials)
 DSH_PACKAGING_CONFIG_DIR=/absolute/config DSH_PACKAGING_PRESET=test \
-  pnpm --dir apps/desktop run package:mac:arm64 --build-version 0.3.0-rc.3.20261218.1
+  pnpm --dir apps/desktop run package:mac:arm64 --build-version 0.3.0-rc.4.20261218.1
 
 # Windows x64 (run on a Windows x64 machine with the machine preset)
 DSH_PACKAGING_CONFIG_DIR=C:\absolute\config DSH_PACKAGING_PRESET=test \
-  pnpm --dir apps/desktop run package:win:x64 --build-version 0.3.0-rc.3.20261218.1
+  pnpm --dir apps/desktop run package:win:x64 --build-version 0.3.0-rc.4.20261218.1
 ```
 
 Artifacts are written under `apps/desktop/.desktop-build/targets/<target>/artifacts/`. Confirm the artifact manifest records the downstream commit and `dshBuildDirty: false` before archiving it. Copy final artifacts and checksums into the ignored `release/` directory.
@@ -76,9 +78,9 @@ Manual acceptance on each target platform: enable/disable remote service and ver
 
 ```sh
 git fetch upstream --tags
-git switch -c downstream/desktop-<new-base> upstream/<new-tag>
-git rebase --onto upstream/<new-tag> upstream-base/0.3.0-rc.3 downstream/desktop-lan
-git range-diff upstream-base/0.3.0-rc.3..downstream/desktop-lan upstream/<new-tag>..downstream/desktop-<new-base>
+git switch -c downstream/desktop-<new-base> downstream/desktop-0.3.0-rc.4
+git rebase --onto upstream/<new-tag> upstream-base/0.3.0-rc.4
+git range-diff upstream-base/0.3.0-rc.4..downstream/desktop-0.3.0-rc.4 upstream/<new-tag>..downstream/desktop-<new-base>
 ```
 
 After replaying, recreate the base tag for the new upstream commit, run the verification above, and archive the new release separately. Select upstream release tags as the base rather than the daily master tip.
