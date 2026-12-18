@@ -11,6 +11,48 @@ This fork carries a downstream patch set for the Desktop remote-service and LAN 
 - The fork's `master` mirrors `upstream/master`; do not commit downstream features to `master`.
 - Upstream remote: `upstream` -> `https://github.com/deepseek-ai/deepseek-harness.git`.
 
+## Working agreement (follow-up convention)
+
+- **`master` is upstream-only.** Keep it identical to `upstream/master`; do not commit downstream features, downstream experiments, or downstream-only docs to `master`. Advance it only by fast-forward from `upstream/master` and push it to `origin/master`.
+- **All feature work is based on the current downstream branch.** `downstream/desktop-0.3.0-rc.4` is the active integration branch for the remote-service and LAN DSH features. Larger changes may use topic branches created from this branch, then return to it by fast-forward or merge.
+- **Upstreamable fixes stay separate.** When a change is generic enough for upstream, develop it separately from a `master`-based branch, open the upstream PR, and remove that commit from the downstream patch set after upstream merges it.
+- **Each upstream release gets a new downstream base.** Create a new `downstream/desktop-<new-base>` branch from the current downstream branch, rebase it onto the new upstream release commit, recreate the `upstream-base/<new-base>` tag, and update this document.
+- **Release tags are immutable.** Tag the exact downstream commit that produced the archived installer with `lan-v<build-version>` and push the tag; never move or reuse a published release tag.
+- **Build from a clean tree.** Commit all downstream changes first; package only when the artifact manifest reports `dshBuildDirty: false` and the recorded commit matches the intended release commit.
+- **Never overwrite published history.** Old downstream branches, `upstream-base/*` tags, and `lan-v*` tags stay in the repository as rollback references. Align `master` only by fast-forward once it mirrors upstream.
+
+### Daily change flow
+
+```sh
+git switch downstream/desktop-0.3.0-rc.4
+git pull --ff-only
+
+# Optional topic branch for a larger change
+git switch -c feat/my-change downstream/desktop-0.3.0-rc.4
+```
+
+Implement, test, and commit on the downstream branch (or its topic branch), then build and archive the installer from that commit.
+
+### Syncing master with upstream
+
+```sh
+git fetch upstream --tags
+git switch master
+git merge --ff-only upstream/master
+git push origin master
+```
+
+### Upstream release migration
+
+```sh
+git fetch upstream --tags
+git switch -c downstream/desktop-<new-base> downstream/desktop-0.3.0-rc.4
+git rebase --onto upstream/<new-tag> upstream-base/0.3.0-rc.4
+git tag upstream-base/<new-base> upstream/<new-tag>
+```
+
+Update `DOWNSTREAM.md` for the new base and branch, run the verification below, build and archive the new installer, push the new branch and base tag, then push the release tag on the built commit.
+
 ## Patch set
 
 The downstream branch contains four atomic commits:
