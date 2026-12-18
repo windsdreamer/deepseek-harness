@@ -283,6 +283,8 @@ const harness = await vi.hoisted(async () => {
     get dialogShown() { return dialogShown }, get quitCompleted() { return quitCompleted },
     get policyBlocked() { return policyBlocked },
     packageChannel: undefined as string | undefined,
+    packageUpdateMode: undefined as string | undefined,
+    updateCheckOnly: undefined as boolean | undefined,
     get embeddedPolicy() { return embeddedPolicy },
     set embeddedPolicy(value: unknown) { embeddedPolicy = value },
     nextNavigation() { navigated = deferred(); return navigated.promise },
@@ -318,6 +320,8 @@ const harness = await vi.hoisted(async () => {
       navigated = deferred(); dialogShown = deferred(); quitCompleted = deferred()
       policyBlocked = deferred()
       harness.packageChannel = undefined
+      harness.packageUpdateMode = undefined
+      harness.updateCheckOnly = undefined
       embeddedPolicy = undefined
       fileDrag.install.mockReset()
       fileDrag.dispose.mockReset().mockResolvedValue(undefined)
@@ -372,7 +376,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...original, readFile: vi.fn((path: Parameters<typeof original.readFile>[0], encoding?: 'utf8') => {
     if (path === join('desktop-test-app', 'package.json')) {
       return Promise.resolve(JSON.stringify({ dshDesktopAppId: 'com.deepseek.dsh', dshMandatoryUpdatePolicy: harness.embeddedPolicy,
-        dshDesktopUpdateChannel: harness.packageChannel }))
+        dshDesktopUpdateChannel: harness.packageChannel, dshDesktopUpdateMode: harness.packageUpdateMode }))
     }
     return encoding === undefined ? original.readFile(path) : original.readFile(path, encoding)
   }) }
@@ -419,9 +423,10 @@ vi.mock('../src/update-coordinator.ts', () => ({ DesktopUpdateCoordinator: class
       readonly configVersion: string
       readonly unlocked: boolean
       readonly bundledDshVersion?: string
-    }) {
+    }, _checkOnly?: boolean) {
     this.selectedChannel = channel
     this.feedState = feedState
+    harness.updateCheckOnly = _checkOnly === true
     harness.prepareUpdate = beforeRestart
     harness.publishUpdate = publish
   }
@@ -1180,6 +1185,39 @@ describe('desktop main startup', () => {
     await invoke(DESKTOP_IPC.updatesOpen, 'app')
     expect(harness.updateDownload).toHaveBeenCalledWith('1.0.1-nightly.1', 0)
     expect(testAuth.login).not.toHaveBeenCalled()
+  })
+
+  it('reports an available check-only update without downloading or installing', async () => {
+    harness.packageUpdateMode = 'check-only'
+    await readyForUpdate()
+    expect(harness.updateCheckOnly).toBe(true)
+    harness.updateState = { phase: 'available', version: '1.0.1' }
+    harness.dialog.showMessageBox.mockClear()
+    await invoke(DESKTOP_IPC.updatesOpen, 'app')
+    expect(harness.dialog.showMessageBox.mock.lastCall![0]).toMatchObject({
+      title: en.updateCheckTitle,
+      message: 'New version available: 1.0.1',
+      detail: en.updateCheckOnlyDetail,
+      buttons: [en.updateClose],
+      cancelId: 0,
+    })
+    expect(harness.updateDownload).not.toHaveBeenCalled()
+    expect(harness.updateInstall).not.toHaveBeenCalled()
+    harness.updateCheck.mockClear()
+    harness.dialog.showMessageBox.mockClear()
+    const checkUpdates = applicationMenuItems().find(item => item.label === en.checkUpdatesMenu)!.click as () => void
+    checkUpdates()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(harness.updateCheck).toHaveBeenCalledWith(true)
+    expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({
+      title: en.updateCheckTitle,
+      message: 'New version available: 1.0.1',
+      detail: en.updateCheckOnlyDetail,
+      buttons: [en.updateClose],
+      cancelId: 0,
+    }))
+    expect(harness.updateDownload).not.toHaveBeenCalled()
+    expect(harness.updateInstall).not.toHaveBeenCalled()
   })
 
   it('retains the embedded block and running Host after expired test login is cancelled', async () => {

@@ -68,6 +68,7 @@ import { readDesktopLocaleCache, writeDesktopLocaleCache } from './locale-cache.
 import { DesktopUpdateDialog, type UpdateDialogOptions } from './update-dialog.ts'
 import { readDesktopRuntime } from './runtime-tree.ts'
 import { DesktopBrowserGuests } from './browser-guests.ts'
+import { DesktopLanServiceBridge } from './lan-service-bridge.ts'
 import { installDesktopShortcuts } from './keyboard.ts'
 import { DesktopUpdateOverlays } from './update-overlay.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
@@ -524,6 +525,9 @@ async function main(): Promise<void> {
   let hostUrl: string | undefined
   let hostCookie: string | undefined
   const browserGuests = new DesktopBrowserGuests(() => hostUrl)
+  const lanService = new DesktopLanServiceBridge({
+    stateFile: join(app.getPath('userData'), 'lan-service.json'),
+  })
   let injections: readonly unknown[] = []
   let welcomeBackend: DesktopWelcomeBackend | undefined
   let reportedLaunch = false
@@ -598,6 +602,8 @@ async function main(): Promise<void> {
         const cookie = ready.authenticationCookie
         hostCookie = cookie
         hostUrl = ready.url
+        lanService.attachHost(host)
+        void lanService.restoreHost().catch((error: unknown) => { console.error('LAN service restore failed', error) })
         void removeLegacyHostCookies(session.defaultSession.cookies, ready.url)
           .catch((error: unknown) => { console.error('desktop: legacy Host cookie cleanup failed', error) })
         if (ready.injections === undefined) throw new Error('Desktop Host did not provide boot injections')
@@ -659,6 +665,7 @@ async function main(): Promise<void> {
           // Installation still rejects the unsuccessful task teardown after resources are released.
           updateStopFailure = error
         } finally {
+          lanService.detachHost(host)
           // A cleanup failure must not replace the stop outcome.
           await textures.dispose().catch((error: unknown) => { console.error('Shared texture cleanup failed', error) })
         }
@@ -756,6 +763,8 @@ async function main(): Promise<void> {
   const manifest: unknown = JSON.parse(await readFile(join(app.getAppPath(), 'package.json'), 'utf8'))
   const defaultChannel = typeof manifest === 'object' && manifest !== null
     && 'dshDesktopUpdateChannel' in manifest && manifest.dshDesktopUpdateChannel === 'develop' ? 'develop' : 'stable'
+  const updateCheckOnly = typeof manifest === 'object' && manifest !== null
+    && 'dshDesktopUpdateMode' in manifest && manifest.dshDesktopUpdateMode === 'check-only'
   const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), defaultChannel)
   const initialChannel = await channelSettings.load()
   let configVersion: DesktopUpdateConfigVersion = initialChannel.kind === 'ready' ? initialChannel.configVersion : '0'
@@ -833,6 +842,7 @@ async function main(): Promise<void> {
     updateChannel,
     undefined,
     () => ({ configVersion, unlocked: channelState?.unlocked ?? false, bundledDshVersion: readBundledDshVersion() }),
+    updateCheckOnly,
   )
 
   if (initialChannel.kind === 'error') updates.suspendConfiguration(initialChannel.error.path)
@@ -912,9 +922,29 @@ async function main(): Promise<void> {
     assertProductSender(event)
     return browserGuests.acquire(event.sender, workspace)
   })
+  ipcMain.handle(DESKTOP_IPC.browserAcquirePersistent, (event, storageKey: unknown) => {
+    assertProductSender(event)
+    return browserGuests.acquirePersistent(event.sender, storageKey)
+  })
   ipcMain.handle(DESKTOP_IPC.browserRelease, (event, lease: unknown) => {
     assertProductSender(event)
     return browserGuests.release(event.sender, lease)
+  })
+  ipcMain.handle(DESKTOP_IPC.lanServiceStatus, (event) => {
+    assertProductSender(event)
+    return lanService.status()
+  })
+  ipcMain.handle(DESKTOP_IPC.lanServiceSetRemoteMode, (event, enabled: unknown) => {
+    assertProductSender(event)
+    if (typeof enabled !== 'boolean') throw new TypeError('dsh desktop: LAN remote mode must be a boolean')
+    return lanService.setRemoteMode(enabled)
+  })
+  ipcMain.handle(DESKTOP_IPC.lanServiceCopyLoginLink, async (event) => {
+    assertProductSender(event)
+    const link = await lanService.loginLink()
+    if (link === undefined) return { ok: false, error: { code: 'unavailable' } }
+    await clipboard.writeText(link)
+    return { ok: true, value: null }
   })
 
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['ws://127.0.0.1/*', 'wss://127.0.0.1/*'] }, (details, callback) => {
@@ -1178,6 +1208,15 @@ async function main(): Promise<void> {
           await ordinaryMessageBox({ type: 'info', title: locale.messages.updateCheckTitle,
             message: locale.messages.updateCurrent,
             detail: formatDesktopMessage(locale.messages.updateCurrentDetail, { version: app.getVersion() }) })
+          return
+        }
+        if (updateCheckOnly) {
+          if (state.phase === 'available' && state.version !== undefined) {
+            await ordinaryMessageBox({ type: 'info', title: locale.messages.updateCheckTitle,
+              message: formatDesktopMessage(locale.messages.updateAvailable, { version: state.version }),
+              detail: locale.messages.updateCheckOnlyDetail,
+              buttons: [locale.messages.updateClose], cancelId: 0 })
+          }
           return
         }
         if (state.phase === 'ready' || (state.phase === 'error' && state.failedOperation === 'install')) {
@@ -1751,6 +1790,7 @@ async function main(): Promise<void> {
       }),
       platformView.dispose(),
       disposeFileDrag(),
+      lanService.dispose(),
     ].map(cleanup => cleanup.catch((error: unknown) => { console.error(error) })))
       .then(() => { app.quit() })
   }
