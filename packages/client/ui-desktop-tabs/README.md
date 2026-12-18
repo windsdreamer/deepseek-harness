@@ -5,9 +5,11 @@ kind: "package-reference"
 
 # @deepseek-ai/dsh-client-ui-desktop-tabs
 
+English | [中文](README.zh.md)
+
 ## Summary
 
-Adds the client-level tab strip and the local **Remote service** controls to the DSH Desktop document. The strip occupies the generic `shell.header` seat above the original application frame. Its tabs switch between the original DSH client, the Desktop-owned remote-service controls, and named LAN DSH clients without opening a browser popup.
+Adds the client-level tab strip and the local **Remote service** controls to the DSH Desktop document. On Windows and Linux, the strip occupies the reserved window caption row, centered in the window between the Application/Edit menus and the window controls, so the original application frame starts directly below the caption; on macOS, it stays in the 36px `shell.header` row, centered on the window clear of the traffic lights. Tabs shrink to a minimum width with ellipsis and then scroll horizontally when the centered span is too narrow; fullscreen keeps the strip visible and recentered. Its tabs switch between the original DSH client, the Desktop-owned remote-service controls, and named LAN DSH clients without opening a browser popup.
 
 The **Remote service** panel calls a Desktop preload bridge. The main process owns the desired on/off flag and asks the current Desktop Host to add an additional listener on the LAN IPv4 and port 3080. Local and LAN clients therefore share one Host, one Session store, and one Workspace registry; turning remote mode off closes only the LAN listener. On Windows, the main process checks the Windows firewall rule and prepares it through a hidden helper only when needed; on macOS, it creates no firewall rule and reads the system Application Firewall global state read-only. Unsupported platforms refuse remote mode with a localized error. No standalone management server or scheduled task is required. Web pages, including a DSH instance opened through the LAN, do not see the strip or the bridge.
 
@@ -22,6 +24,7 @@ The plugin activates only when the Desktop preload exposes `dshDesktop.lanServic
 ## Known Limitations and Deferred Work
 
 - The LAN listener lives in the current Desktop Host, runs only while that Host is alive, and is supported on Windows and macOS; other platforms refuse remote mode. This version uses the OS-selected LAN IPv4 and port 3080.
+- The Windows and Linux centered strip width is bounded by the caption menus and window controls; at the 520px minimum window width it scrolls horizontally.
 - On Windows, the main process checks the Windows firewall rule and prepares it through a hidden helper only when needed; without an existing allowance, the first enable can show the Windows UAC security prompt. The app never opens a visible PowerShell window; later toggles reuse the prepared firewall rule. The rule may remain after switching remote mode off, while the listener is stopped.
 - On macOS, the main process creates no firewall rule and reads the system Application Firewall global state read-only with `/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate`. The first enable can show the macOS prompt to allow incoming connections; if declined, allow the app in System Settings > Network > Firewall.
 - macOS 15 and later Local Network privacy does not gate inbound LAN listeners. Outbound connections from LAN DSH client tabs to devices on the local network use the `NSLocalNetworkUsageDescription` purpose string.

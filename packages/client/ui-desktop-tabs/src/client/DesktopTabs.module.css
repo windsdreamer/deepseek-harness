@@ -1,33 +1,77 @@
 .root {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  justify-content: center;
   box-sizing: border-box;
   height: 36px;
   padding: 0 8px;
+  overflow: hidden;
+  background: var(--dsw-specific-sidebar-fill);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+  color: var(--dsw-alias-label-primary);
+}
+
+.strip {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  background: var(--dsw-specific-sidebar-fill);
-  border-bottom: 1px solid var(--dsw-alias-border-l3);
-  color: var(--dsw-alias-label-primary);
   scrollbar-width: none;
 }
 
-.root::-webkit-scrollbar {
+.strip::-webkit-scrollbar {
   display: none;
 }
 
 :global(html[data-platform='darwin']) .root {
-  padding-left: 84px;
+  padding-inline: 84px;
+}
+
+/* Windows and Linux reserve the caption height above every column (ui-layout
+   .frame padding) and paint its drag surface with .frame::before. The strip
+   occupies that already-reserved row without adding height, centered on the
+   window; the broader caption side wins so the tabs never reach the menus or
+   window controls while staying centered. Fullscreen drops the controls'
+   reservation (preload) and keeps the leading controls' minimum inset. */
+:global(html[data-windows-titlebar]) .root {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  height: var(--dsh-windows-titlebar-height, 40px);
+  padding-inline: max(
+    calc(var(--dsh-windows-menu-start, 48px) + var(--dsh-windows-menu-width, 0px) + 8px),
+    var(--dsh-windows-controls-width, 0px)
+  );
+  align-items: center;
+  background: transparent;
+  border-bottom: 0;
+}
+
+:global(html[data-windows-titlebar]) .strip {
+  align-items: center;
+}
+
+:global(html[data-windows-titlebar]) .tab,
+:global(html[data-windows-titlebar]) .close,
+:global(html[data-windows-titlebar]) .add {
+  -webkit-app-region: no-drag;
+}
+
+:global(html[data-windows-titlebar]) .tab {
+  height: 32px;
 }
 
 .tab {
   position: relative;
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   justify-content: center;
-  min-width: 96px;
+  min-width: 64px;
   max-width: 240px;
   padding: 0 12px;
   border: 0;
@@ -59,6 +103,7 @@
 }
 
 .label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -105,13 +150,14 @@
 
 .lanTab {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   max-width: 264px;
-  min-width: 0;
+  min-width: 72px;
 }
 
 .lanTab .tab {
+  flex: 0 1 auto;
   min-width: 0;
   padding-right: 6px;
 }
@@ -148,9 +194,19 @@
   line-height: 1;
 }
 
-.close:hover,
-.add:hover,
 .addActive {
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
+}
+
+@media (hover: hover) {
+  .close:hover,
+  .add:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+:global(html[data-windows-titlebar]) .add {
+  margin: 0 0 0 2px;
 }
