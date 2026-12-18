@@ -28,6 +28,20 @@ export function installCaptionMenu(): { update(): void; dispose(): void } {
   `
   const bar = document.createElement('div')
   bar.setAttribute('role', 'menubar')
+  const documentRoot = document.documentElement
+  let lastMenuWidth = ''
+  const syncMenuWidth = (): void => {
+    const width = host.isConnected && getComputedStyle(host).display !== 'none'
+      ? host.getBoundingClientRect().width
+      : 0
+    const value = `${width}px`
+    if (value === lastMenuWidth) return
+    lastMenuWidth = value
+    documentRoot.style.setProperty('--dsh-windows-menu-width', value)
+  }
+  const sizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(syncMenuWidth) : undefined
+  const fullscreenObserver = new MutationObserver(syncMenuWidth)
+  fullscreenObserver.observe(documentRoot, { attributes: true, attributeFilter: ['data-fullscreen'] })
   let restoreEditor = (): void => {}
   const rememberEditor = (event: FocusEvent): void => {
     const target = event.composedPath()[0]
@@ -96,6 +110,8 @@ export function installCaptionMenu(): { update(): void; dispose(): void } {
     if (document.querySelector('[data-shell-overlay]') === null) return
     document.body.append(host)
     observer.disconnect()
+    sizeObserver?.observe(host)
+    syncMenuWidth()
   }
   const observer = new MutationObserver(mount)
   observer.observe(document.body, { childList: true, subtree: true })
@@ -105,12 +121,16 @@ export function installCaptionMenu(): { update(): void; dispose(): void } {
     bar.setAttribute('aria-label', messages.menuBar)
     buttons[0].textContent = messages.application
     buttons[1].textContent = messages.edit
+    syncMenuWidth()
   }
   update()
   return {
     update,
     dispose: () => {
       observer.disconnect()
+      sizeObserver?.disconnect()
+      fullscreenObserver.disconnect()
+      documentRoot.style.removeProperty('--dsh-windows-menu-width')
       if (process.platform === 'linux') ipcRenderer.off(DESKTOP_IPC.terminalSelectAll, selectAll)
       document.removeEventListener('focusout', rememberEditor, true)
       host.remove()

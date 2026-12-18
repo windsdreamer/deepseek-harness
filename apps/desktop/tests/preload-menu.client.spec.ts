@@ -46,9 +46,27 @@ afterEach(() => {
   menu = undefined
   document.body.replaceChildren()
   document.documentElement.lang = ''
+  document.documentElement.removeAttribute('data-fullscreen')
+  document.documentElement.style.removeProperty('--dsh-windows-menu-width')
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
+})
+
+it('publishes the rendered menu width for caption centering and clears it on disposal', async () => {
+  menu = installCaptionMenu()
+  const host = document.querySelector('[data-windows-menu]') as HTMLElement
+  vi.spyOn(host, 'getBoundingClientRect').mockReturnValue(new DOMRect(48, 0, 132, 40))
+  menu.update()
+  expect(document.documentElement.style.getPropertyValue('--dsh-windows-menu-width')).toBe('132px')
+  vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue({ display: 'none' } as CSSStyleDeclaration)
+  document.documentElement.setAttribute('data-fullscreen', '')
+  await vi.waitFor(() => {
+    expect(document.documentElement.style.getPropertyValue('--dsh-windows-menu-width')).toBe('0px')
+  })
+  menu.dispose()
+  menu = undefined
+  expect(document.documentElement.style.getPropertyValue('--dsh-windows-menu-width')).toBe('')
 })
 
 it('localizes caption entries and removes the menu on disposal', () => {
