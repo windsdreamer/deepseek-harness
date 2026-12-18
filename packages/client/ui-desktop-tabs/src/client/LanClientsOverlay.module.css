@@ -1,11 +1,15 @@
 .overlay {
   position: fixed;
   z-index: 80;
-  top: calc(var(--dsh-windows-titlebar-height, 0px) + 36px);
+  top: 36px;
   right: 0;
   bottom: 0;
   left: 0;
   background: var(--dsw-alias-bg-base);
+}
+
+:global(html[data-windows-titlebar]) .overlay {
+  top: var(--dsh-windows-titlebar-height, 40px);
 }
 
 .overlay:not([data-active='true']) {

@@ -3,6 +3,9 @@ import { ipcRenderer } from 'electron'
 import { DESKTOP_IPC } from './ipc.ts'
 import { resolveDesktopLocale } from './locale.ts'
 
+/** Width of one Linux caption control. */
+export const LINUX_CAPTION_CONTROL_WIDTH = 44
+
 /**
  * Mount controls over the welcome background or the shared workspace caption.
  * @param welcomeLocale - Fixed welcome locale, omitted for the live workspace.
@@ -26,7 +29,7 @@ export function installLinuxCaption(welcomeLocale?: string): void {
       }
       :host([data-maximized])::after { display: none; }
       button { -webkit-app-region: no-drag; border: 0; background: transparent; color: var(--dsw-alias-label-primary);
-        font: 16px system-ui; width: 44px; padding: 0; }
+        font: 16px system-ui; width: ${LINUX_CAPTION_CONTROL_WIDTH}px; padding: 0; }
       button:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-border-l2)); }
       button:last-child:hover { color: white; background: #c42b1c; }
     `)

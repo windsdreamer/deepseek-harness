@@ -73,6 +73,12 @@ const CHROME_ROWS: readonly ChromeRow[] = [
     inset: ['inset', '8px'],
   },
   {
+    file: 'client/ui-desktop-tabs/src/client/DesktopTabs.module.css',
+    selector: '.root',
+    markup: 'client/ui-desktop-tabs/src/client/DesktopTabs.tsx',
+    height: ['height', '36px'],
+  },
+  {
     file: SIDEBAR,
     selector: '.topStrip',
     markup: 'client/ui-sidebar/src/client/SidebarRoot.tsx',

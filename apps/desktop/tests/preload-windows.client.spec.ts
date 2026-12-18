@@ -6,12 +6,18 @@ import { installWorkspaceCaption } from '../src/preload-caption.ts'
 const send = vi.hoisted(() => vi.fn())
 vi.mock('electron', () => ({ ipcRenderer: { send, on: vi.fn(), off: vi.fn() } }))
 const linuxControls = vi.hoisted(() => vi.fn())
-vi.mock('../src/linux-caption.ts', () => ({ installLinuxCaption: linuxControls }))
+vi.mock('../src/linux-caption.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/linux-caption.ts')>()
+  return { ...actual, installLinuxCaption: linuxControls }
+})
 
 afterEach(() => {
   window.dispatchEvent(new Event('pagehide'))
   document.documentElement.removeAttribute('data-windows-titlebar')
+  document.documentElement.removeAttribute('data-fullscreen')
   document.documentElement.style.removeProperty('--dsh-windows-titlebar-height')
+  document.documentElement.style.removeProperty('--dsh-windows-controls-width')
+  document.documentElement.style.removeProperty('--dsh-windows-menu-width')
   document.documentElement.lang = 'en'
   document.body.removeAttribute('data-ds-dark-theme')
   vi.restoreAllMocks()
@@ -37,6 +43,7 @@ it('shares the workspace menu on Linux without sending native overlay colors', a
   const labels = (): string[] => Array.from(document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelectorAll('button'), button => button.textContent)
   expect(labels()).toEqual(['Application', 'Edit'])
   expect(linuxControls).toHaveBeenCalledOnce()
+  expect(document.documentElement.style.getPropertyValue('--dsh-windows-controls-width')).toBe('140px')
   document.documentElement.lang = 'zh-CN'
   await vi.waitFor(() => { expect(labels()).toEqual(['应用', '编辑']) })
   expect(send).not.toHaveBeenCalled()
@@ -63,6 +70,15 @@ it('synchronizes live language and palette changes and stops observing a closed 
   expect(document.documentElement.hasAttribute('data-windows-titlebar')).toBe(true)
   window.dispatchEvent(new Event('DOMContentLoaded'))
   expect(document.documentElement.style.getPropertyValue('--dsh-windows-titlebar-height')).toBe('40px')
+  expect(document.documentElement.style.getPropertyValue('--dsh-windows-controls-width')).toBe('146px')
+  document.documentElement.setAttribute('data-fullscreen', '')
+  await vi.waitFor(() => {
+    expect(document.documentElement.style.getPropertyValue('--dsh-windows-controls-width')).toBe('0px')
+  })
+  document.documentElement.removeAttribute('data-fullscreen')
+  await vi.waitFor(() => {
+    expect(document.documentElement.style.getPropertyValue('--dsh-windows-controls-width')).toBe('146px')
+  })
   expect(linuxControls).not.toHaveBeenCalled()
   expect(send).toHaveBeenLastCalledWith(DESKTOP_IPC.windowsAppearance, 'rgba(255, 255, 255, 1)', 'rgba(0, 0, 0, 1)')
   send.mockClear()
