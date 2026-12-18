@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   createMacOSAppUpdateConfig,
+  resolveLocalMacOSUpdateFeed,
   resolveMacOSAppUpdateFeed,
   verifyMacOSAppUpdateConfig,
   writeMacOSAppUpdateConfig,
@@ -26,6 +27,24 @@ afterEach(async () => {
 })
 
 describe('macOS packaged updater configuration', () => {
+  it('resolves an opt-in local check-only feed for macOS', () => {
+    expect(resolveLocalMacOSUpdateFeed({}, 'darwin', 'arm64')).toBeUndefined()
+    expect(resolveLocalMacOSUpdateFeed({ DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official' }, 'darwin', 'arm64'))
+      .toEqual({ publicUrl: 'https://download.deepseek.com/dsh-desk/feeds/mac-arm64/', channel: 'stable' })
+    expect(resolveLocalMacOSUpdateFeed({ DSH_DESKTOP_LOCAL_UPDATE_FEED: 'https://updates.example.com/feeds/mac-arm64/' }, 'darwin', 'arm64'))
+      .toEqual({ publicUrl: 'https://updates.example.com/feeds/mac-arm64/', channel: 'stable' })
+    expect(resolveLocalMacOSUpdateFeed({ DSH_DESKTOP_LOCAL_UPDATE_FEED: 'http://127.0.0.1:4321/feeds/mac-arm64/' }, 'darwin', 'arm64'))
+      .toEqual({ publicUrl: 'http://127.0.0.1:4321/feeds/mac-arm64/', channel: 'stable' })
+    for (const value of ['not-a-url', 'ftp://example.com/feeds/mac-arm64/', 'http://example.com/feeds/mac-arm64/',
+      'https://example.com/feeds/mac-arm64', 'https://user:pass@example.com/feeds/',
+      'https://example.com/feeds/?channel=stable', 'https://example.com/feeds/#fragment']) {
+      expect(() => resolveLocalMacOSUpdateFeed({ DSH_DESKTOP_LOCAL_UPDATE_FEED: value }, 'darwin', 'arm64'))
+        .toThrow(/local update feed/u)
+    }
+    expect(() => resolveLocalMacOSUpdateFeed({ DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official' }, 'linux', 'x64'))
+      .toThrow(/requires macOS/u)
+  })
+
   it('uses the final generic Nightly provider configured for the build', () => {
     expect(resolveMacOSAppUpdateFeed([{ provider: 'generic', url: update.publicUrl, channel: 'nightly' }]))
       .toEqual({ ...update, channel: 'nightly' })

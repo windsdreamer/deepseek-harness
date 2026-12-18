@@ -44,6 +44,18 @@ it('verifies a runtime after relocation without depending on build paths', async
   cpSync(join(root, 'dsh'), join(root, 'moved'), { recursive: true })
   expect(await verifyDesktopRuntime(join(root, 'moved'), '1.0.0')).toEqual(before)
 })
+
+it('ignores macOS filesystem metadata when sealing and verifying the runtime', async () => {
+  const dsh = join(fixture(), 'dsh')
+  writeFileSync(join(dsh, '.DS_Store'), 'finder')
+  writeFileSync(join(dsh, '._package.json'), 'appledouble')
+  const original = readDesktopRuntime(dsh)
+  const sealed = writeDesktopRuntime(dsh, original.release, original.sharedPackages.map(entry => entry.name))
+  expect(sealed.files.some(file => file.path === '.DS_Store' || file.path === '._package.json')).toBe(false)
+  writeFileSync(join(dsh, '.DS_Store'), 'finder-changed')
+  writeFileSync(join(dsh, '._new-file'), 'appledouble')
+  expect(await verifyDesktopRuntime(dsh, original.release.version)).toEqual(sealed)
+})
 it.each(['changed', 'same-size', 'extra', 'missing'])('checks %s runtime bytes only during build verification', async (operation) => {
   const dsh = join(fixture(), 'dsh')
   const before = readDesktopRuntime(dsh)

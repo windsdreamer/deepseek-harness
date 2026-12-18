@@ -139,6 +139,12 @@ it.each(['arm64', 'x64'])('copies only the %s Computer Use helper from a dual-ar
   }
 })
 
+it('omits macOS filesystem metadata from the runtime', () => {
+  expect(desktopRuntimeFileExclusion('.DS_Store', windows, 'win32-x64')).toBeDefined()
+  expect(desktopRuntimeFileExclusion('outer/node_modules/package/._index.js', windows, 'win32-x64')).toBeDefined()
+  expect(desktopRuntimeFileExclusion('outer/node_modules/package/index.js', windows, 'win32-x64')).toBeUndefined()
+})
+
 it.each([
   ['darwin', 'arm64'], ['darwin', 'x64'],
   ['linux', 'arm64'], ['linux', 'x64'],

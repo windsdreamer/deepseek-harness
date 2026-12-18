@@ -121,6 +121,26 @@ describe('Desktop local packaging configuration', () => {
         .toEqual({ DSH_DESKTOP_PACKAGE_CACHE_DIR: directory })
     })
   })
+  it('preserves an opt-in local check-only feed while stripping release settings', () => {
+    const local = localUnsignedPackageEnvironment({
+      PATH: 'build-tools',
+      DSH_DESKTOP_LOCAL_UPDATE_FEED: ' official ',
+      DSH_DESKTOP_MANDATORY_UPDATE_CONFIG: 'invalid-json',
+    })
+    expect(local).toEqual({
+      PATH: 'build-tools',
+      DSH_DESKTOP_APP_ID: 'com.deepseek.harness',
+      DSH_DESKTOP_UNSIGNED: '1',
+      DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official',
+    })
+    expect(() => { validateDesktopPackageEnvironment(local, MACOS, { unsigned: true }) }).not.toThrow()
+    expect(() => {
+      validateDesktopPackageEnvironment({ ...local, DSH_DESKTOP_LOCAL_UPDATE_FEED: 'invalid' }, MACOS, { unsigned: true })
+    }).toThrow(/local update feed/u)
+    expect(() => {
+      validateDesktopPackageEnvironment({ ...local, DSH_DESKTOP_LOCAL_UPDATE_FEED: 'official' }, WINDOWS, { unsigned: true })
+    }).toThrow(/requires macOS/u)
+  })
   it('selects macOS local defaults while excluding inherited release settings and retaining build networking', () => {
     const parent = {
       PATH: 'build-tools', HTTPS_PROXY: 'http://proxy.example:8080', DSH_DESKTOP_NPM_REGISTRY: 'https://registry.npmmirror.com',
