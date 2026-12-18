@@ -15,6 +15,8 @@ The `dsh` command is the sole supported Node application launcher: profiles are 
 
 The invoking directory is the default workspace root. Shipped profiles listed in [`@deepseek-ai/dsh-official-bundles`](../../packages/util/official-bundles/README.md) auto-initialize on first use from their templates. Create or reset another profile at a non-shipped name with `--from-default-profile`, or initialize a base-backed profile through `dsh plugin`. The `desktop` name is reserved for the Electron-owned profile, so the CLI rejects boot and config-dump requests for it. The npm CLI also rejects its plugin-management requests; the [Desktop-installed command](../desktop/README.md#bundled-command-runtime) can manage the initialized Desktop profile using that installation’s runtime.
 
+One live host owns a `$DSH_HOME` at a time through `.host-writer.lock`. A second running profile against the same home fails with the owning PID instead of risking a last-writer-wins overwrite of whole-file state such as Workspace membership. A lease left by a killed process is replaced on the next start; malformed lease content is reported for manual confirmation.
+
 ## App arguments
 
 The launcher parses only its own flags and hands everything after them to the booted profile, where any injected app plugin may parse the shared immutable snapshot ([`dsh-cmdline`](../../packages/boot/cmdline/README.md)). The first token the launcher does not recognize starts the app's arguments:

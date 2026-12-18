@@ -484,6 +484,17 @@ async readResource(request: Request, peer: PeerScope): Promise<Response>
 tapIndex(transform: (html: string) => string): () => void
 
 /**
+ * Bind an additional HTTP listener sharing this server's route table,
+ * fallback, upgrade handlers, and middleware. The primary listener keeps
+ * its configured address and port; closing this handle leaves it untouched.
+ * @param host - concrete local IPv4 or IPv6 address, never a wildcard.
+ * @param port - listen port, or zero for an OS-assigned port.
+ * @returns A handle owning the additional socket until `close()` settles.
+ * @throws when the primary uses TLS, the literal is invalid or wildcard, or the socket cannot bind.
+ */
+async listenAdditional(host: string, port: number): Promise<WebListenerHandle>
+
+/**
  * Run an index.html body through the registered taps in registration order
  * — called by the fallback owner on every index response it renders.
  * @param html - the raw index.html body.
