@@ -1,5 +1,5 @@
 /** Main-process ownership and fixed isolation policy for Sidebar webview guests. */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { app, session, type BrowserWindow, type Session, type WebContents } from 'electron'
 import type { DesktopBrowserLeaseId, DesktopBrowserOpenRequest, DesktopBrowserReservation } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
 import { DESKTOP_IPC } from './ipc.ts'
@@ -15,6 +15,7 @@ interface GuestLease {
 /** Owns workspace storage partitions independently from individual tab guests. */
 export class DesktopBrowserGuests {
   private readonly partitions = new Map<string, string>()
+  private readonly persistentPartitions = new Map<string, string>()
   private readonly leases = new Map<DesktopBrowserLeaseId, GuestLease>()
 
   /** @param hostUrl - current authenticated DSH Host, which guests cannot request. */
@@ -36,6 +37,31 @@ export class DesktopBrowserGuests {
       this.configureSession(session.fromPartition(partition))
       this.partitions.set(workspace, partition)
     }
+    return this.reserve(owner, partition)
+  }
+
+  /**
+   * Reserve a guest in a persistent partition derived from the stable storage
+   * key. The renderer controls only the key, never an Electron partition name.
+   * @param owner - authenticated primary application WebContents.
+   * @param storageKey - stable identity for the remote client's login state.
+   * @returns opaque lease and the partition approved for it.
+   */
+  acquirePersistent(owner: WebContents, storageKey: unknown): DesktopBrowserReservation {
+    if (typeof storageKey !== 'string' || storageKey.length === 0 || storageKey.length > 4096) {
+      throw new Error('desktop browser: a persistent storage identity is required')
+    }
+    let partition = this.persistentPartitions.get(storageKey)
+    if (partition === undefined) {
+      const digest = createHash('sha256').update(storageKey).digest('hex')
+      partition = `persist:dsh-client-tabs-${digest}`
+      this.configureSession(session.fromPartition(partition))
+      this.persistentPartitions.set(storageKey, partition)
+    }
+    return this.reserve(owner, partition)
+  }
+
+  private reserve(owner: WebContents, partition: string): DesktopBrowserReservation {
     const lease = randomUUID() as DesktopBrowserLeaseId
     this.leases.set(lease, { owner, partition, attached: false })
     return { lease, partition }

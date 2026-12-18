@@ -47,7 +47,12 @@ describe('desktop release metadata', () => {
 const coordinators: InstanceType<typeof DesktopUpdateCoordinator>[] = []
 afterEach(() => { for (const item of coordinators.splice(0)) item.dispose() })
 
-function fixture(channel: 'nightly' | 'stable' | 'develop' = 'nightly', version = '1.1.0-alpha.1', discard?: (updater: AppUpdater) => Promise<void>) {
+function fixture(
+  channel: 'nightly' | 'stable' | 'develop' = 'nightly',
+  version = '1.1.0-alpha.1',
+  discard?: (updater: AppUpdater) => Promise<void>,
+  checkOnly = false,
+) {
   const events = new EventEmitter()
   const checkForUpdates = vi.fn(async () => ({
     isUpdateAvailable: true,
@@ -67,12 +72,27 @@ function fixture(channel: 'nightly' | 'stable' | 'develop' = 'nightly', version 
   const coordinator = new DesktopUpdateCoordinator(
     (state) => { states.push(state); return state },
     beforeRestart, updater, () => true, () => version, downloadResult, channel, discard,
+    undefined, checkOnly,
   )
   coordinators.push(coordinator)
   return { coordinator, updater, events, states, checkForUpdates, downloadUpdate, quitAndInstall, beforeRestart, downloadResult }
 }
 
 describe('desktop update coordinator', () => {
+  it('checks metadata without downloading or installing in check-only mode', async () => {
+    const f = fixture('stable', '1.1.0-alpha.1', undefined, true)
+    await f.coordinator.check()
+    expect(f.downloadUpdate).not.toHaveBeenCalled()
+    expect(f.coordinator.state).toEqual({ phase: 'available', version: '1.1.0-rc.2' })
+    expect(await f.coordinator.download('1.1.0-rc.2')).toEqual({ phase: 'available', version: '1.1.0-rc.2' })
+    expect(f.downloadUpdate).not.toHaveBeenCalled()
+    expect(f.downloadResult).not.toHaveBeenCalled()
+    expect(await f.coordinator.install('1.1.0-rc.2')).toEqual({ phase: 'available', version: '1.1.0-rc.2' })
+    expect(f.beforeRestart).not.toHaveBeenCalled()
+    expect(f.quitAndInstall).not.toHaveBeenCalled()
+    expect(f.coordinator.state).toEqual({ phase: 'available', version: '1.1.0-rc.2' })
+  })
+
   it.each(['stop-failed', 'fullscreen-timeout'] as const)('keeps safe %s diagnostics separate and clears them on an explicit retry', async (kind) => {
     const f = fixture()
     await f.coordinator.check()

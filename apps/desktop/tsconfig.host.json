@@ -33,6 +33,9 @@
       "path": "../../packages/client/ui-sidebar-browser/tsconfig.host.json"
     },
     {
+      "path": "../../packages/client/ui-desktop-tabs"
+    },
+    {
       "path": "../../packages/client/shortcuts/tsconfig.host.json"
     },
     {
