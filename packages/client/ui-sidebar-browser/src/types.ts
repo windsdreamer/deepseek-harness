@@ -20,6 +20,12 @@ export interface DesktopBrowserOpenRequest {
 export interface DesktopBrowserBridge {
   /** @param workspace - resolved storage account. @returns one approved guest reservation. */
   acquire(workspace: string): Promise<DesktopBrowserReservation>
+  /**
+   * Reserve a guest whose cookies and storage survive an application restart.
+   * @param storageKey - stable local identity for the guest's persistent storage.
+   * @returns one approved guest reservation.
+   */
+  acquirePersistent?(storageKey: string): Promise<DesktopBrowserReservation>
   /** @param lease - the caller's reservation. @returns after its guest has been destroyed. */
   release(lease: DesktopBrowserLeaseId): Promise<void>
   /** @param lease - originating guest. @param listener - approved URL consumer. @returns unsubscribe callback. */

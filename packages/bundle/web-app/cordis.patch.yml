@@ -300,6 +300,10 @@
     - id: ui-layout
       name: '@deepseek-ai/dsh-client-ui-layout'
 
+    # Desktop client-level tab strip over the original Web application frame.
+    - id: ui-desktop-tabs
+      name: '@deepseek-ai/dsh-client-ui-desktop-tabs'
+
     # Page media queries and the device class behind useMediaQuery and useMobile.
     - id: ui-responsive
       name: '@deepseek-ai/dsh-client-ui-responsive'
