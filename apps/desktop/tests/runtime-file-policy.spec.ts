@@ -102,6 +102,12 @@ it('retains native prebuilds for the selected macOS architecture', () => {
   expect(desktopRuntimeFileExclusion('node-pty/prebuilds/win32-x64/conpty.node', mac, 'darwin-arm64')).toBeDefined()
 })
 
+it('omits macOS filesystem metadata from the runtime', () => {
+  expect(desktopRuntimeFileExclusion('.DS_Store', windows, 'win32-x64')).toBeDefined()
+  expect(desktopRuntimeFileExclusion('outer/node_modules/package/._index.js', windows, 'win32-x64')).toBeDefined()
+  expect(desktopRuntimeFileExclusion('outer/node_modules/package/index.js', windows, 'win32-x64')).toBeUndefined()
+})
+
 it.each([
   ['darwin', 'arm64'], ['darwin', 'x64'],
   ['linux', 'arm64'], ['linux', 'x64'],

@@ -5,7 +5,10 @@ import { join } from 'node:path'
 import { dump, load } from 'js-yaml'
 
 const CONFIG_FILENAME = 'app-update.yml'
-import { resolveDesktopUpdateChannel } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
+import {
+  resolveDesktopAutoUpdateConfig,
+  resolveDesktopUpdateChannel,
+} from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 
 function object(value, label) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -35,6 +38,43 @@ export function resolveMacOSAppUpdateFeed(publish) {
     throw new Error('desktop macOS update config: publish provider must be generic with stable, develop or nightly channel')
   }
   return { publicUrl: nonEmptyString(provider.url, 'publish provider URL'), channel: resolveDesktopUpdateChannel({ DSH_DESKTOP_UPDATE_CHANNEL: provider.channel }) }
+}
+
+/**
+ * Resolve an opt-in local check-only feed for an unsigned macOS build.
+ * `official` selects the production stable feed for the target; otherwise the
+ * value is a feed directory URL.
+ * @param {NodeJS.ProcessEnv} env - Local unsigned packaging environment.
+ * @param {NodeJS.Platform | string} platform - Target platform.
+ * @param {string} arch - Target architecture.
+ * @returns {{ publicUrl: string, channel: 'stable' } | undefined} Resolved local feed, or undefined when unset.
+ */
+export function resolveLocalMacOSUpdateFeed(env, platform, arch) {
+  const raw = env.DSH_DESKTOP_LOCAL_UPDATE_FEED?.trim()
+  if (raw === undefined || raw === '') return undefined
+  if (platform !== 'darwin') {
+    throw new Error('desktop local update feed: DSH_DESKTOP_LOCAL_UPDATE_FEED requires macOS')
+  }
+  if (raw === 'official') {
+    const official = resolveDesktopAutoUpdateConfig({
+      DSH_DESKTOP_AUTO_UPDATE_ENV: 'production',
+      DSH_DESKTOP_UPDATE_CHANNEL: 'stable',
+    }, platform, arch)
+    return { publicUrl: official.publicUrl, channel: 'stable' }
+  }
+  let url
+  try {
+    url = new URL(raw)
+  } catch {
+    throw new Error('desktop local update feed: DSH_DESKTOP_LOCAL_UPDATE_FEED must be "official" or an absolute feed URL')
+  }
+  const loopback = url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost')
+  if ((url.protocol !== 'https:' && !loopback)
+    || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== ''
+    || !url.pathname.endsWith('/')) {
+    throw new Error('desktop local update feed: DSH_DESKTOP_LOCAL_UPDATE_FEED must be an HTTPS feed URL (or loopback HTTP) without credentials, query, or fragment and ending in /')
+  }
+  return { publicUrl: url.href, channel: 'stable' }
 }
 
 /**
