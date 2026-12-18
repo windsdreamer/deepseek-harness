@@ -1,0 +1,83 @@
+# Downstream patch build
+
+This fork carries a downstream patch set for the Desktop remote-service and LAN DSH client features on top of an upstream DeepSeek Harness release. Keep upstream commits untracked by feature work; keep feature work on the downstream branch.
+
+## Baseline and branches
+
+- Upstream base: `upstream-base/0.3.0-rc.3` -> `d87fa15ef2` (release 0.3.0-rc.3 sync merge).
+- Downstream branch: `downstream/desktop-lan`.
+- Backup of the original five-commit branch: `backup/master-lan-20261218`.
+- Upstream remote: `upstream` -> `https://github.com/deepseek-ai/deepseek-harness.git`.
+
+## Patch set
+
+The downstream branch contains four atomic commits:
+
+1. `feat(host): support a shared LAN listener and a single home writer` - `WebServer.listenAdditional`/`boundHosts`, Connection multi-listener trust, the CLI home write lease, and the Desktop Host LAN listener control.
+2. `feat(client): add desktop tabs for the remote service and LAN DSH clients` - the `ui-desktop-tabs` client plugin, the `shell.header` seat, persistent browser guest types, and the Web profile bundle entry.
+3. `feat(desktop): add the remote service and LAN client shell integration` - Desktop main/preload IPC, LAN service bridge, browser guest persistence, and check-only update detection in the shell.
+4. `feat(desktop): package downstream update detection and runtime checks` - check-only local update feeds, the macOS local-network usage description, and packaged-runtime verification.
+
+When a change is generic enough to be accepted upstream, submit it separately from the downstream-only commits and remove it from this branch after upstream merges it.
+
+## Distribution decisions (first iteration)
+
+- **App identity**: unsigned local verification builds use the upstream local-build identity (`com.deepseek.harness`, labelled DSH Local Build). Signed internal distribution builds start from the upstream test preset (`DSH_DESKTOP_APP_ID=com.deepseek.dsh`); they replace or share an official installation's identity and user data, so release notes must state this. A side-by-side build with a distinct app id is out of scope.
+- **Platforms**: macOS arm64 is verified locally. macOS x64 and Windows x64 are required targets but need their own build machines. Linux currently does not support the remote-service feature and is not an acceptance target.
+- **Signing**: unsigned packages are for internal verification only and cannot publish or auto-update. Signed distribution needs the upstream macOS signing/notarization and Windows code-signing setup described in `apps/desktop/packaging/README.md` and `apps/desktop/windows-signing/README.md`.
+- **Updates**: default distribution is manual. Do not point downstream builds at the official automatic-update feed. The check-only local macOS feed (`DSH_DESKTOP_LOCAL_UPDATE_FEED`) is available only for unsigned local macOS builds and is not a signed release mechanism; Windows and signed builds use manual distribution until a separate downstream feed is configured.
+
+## Build commands
+
+Use a clean checkout of the downstream commit with the pnpm pinned by `packageManager` and a Node installation that includes `include/node` development headers (`pnpm run build` compiles the host Node-API addon). Replace the version with a new `0.3.0-rc.3.YYYYMMDD.N` value for every build.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run typecheck
+pnpm --dir apps/desktop run check:package
+
+# macOS arm64, unsigned internal verification build
+pnpm --dir apps/desktop run package:mac:arm64:unsigned --build-version 0.3.0-rc.3.20261218.1
+
+# macOS arm64, signed build (requires machine preset and Apple credentials)
+DSH_PACKAGING_CONFIG_DIR=/absolute/config DSH_PACKAGING_PRESET=test \
+  pnpm --dir apps/desktop run package:mac:arm64 --build-version 0.3.0-rc.3.20261218.1
+
+# Windows x64 (run on a Windows x64 machine with the machine preset)
+DSH_PACKAGING_CONFIG_DIR=C:\absolute\config DSH_PACKAGING_PRESET=test \
+  pnpm --dir apps/desktop run package:win:x64 --build-version 0.3.0-rc.3.20261218.1
+```
+
+Artifacts are written under `apps/desktop/.desktop-build/targets/<target>/artifacts/`. Confirm the artifact manifest records the downstream commit and `dshBuildDirty: false` before archiving it. Copy final artifacts and checksums into the ignored `release/` directory.
+
+## Verification
+
+Automated checks for the changed surfaces:
+
+```sh
+pnpm exec vitest run \
+  packages/host/webserver/tests/additional-listener.host.spec.ts \
+  packages/client/connection/tests/node-half.host.spec.ts \
+  apps/cli/tests/home-write-lease.spec.ts \
+  apps/desktop-host/tests/lan-access.spec.ts \
+  apps/desktop/tests/lan-service-bridge.spec.ts \
+  apps/desktop/tests/host-process.spec.ts \
+  apps/desktop/tests/main-startup.spec.ts \
+  apps/desktop/tests/update-coordinator.spec.ts \
+  packages/client/ui-desktop-tabs/tests \
+  packages/client/ui-layout/tests
+```
+
+Manual acceptance on each target platform: enable/disable remote service and verify status persistence across restart; reach the LAN DSH login URL from another device; confirm the single-host home lease rejects a second Host; open named LAN DSH tabs and verify offline/online status and guest isolation; exercise macOS Local Network and firewall prompts; check update detection only when a feed was intentionally configured; keep the previous installer for rollback.
+
+## Upstream sync
+
+```sh
+git fetch upstream --tags
+git switch -c downstream/desktop-<new-base> upstream/<new-tag>
+git rebase --onto upstream/<new-tag> upstream-base/0.3.0-rc.3 downstream/desktop-lan
+git range-diff upstream-base/0.3.0-rc.3..downstream/desktop-lan upstream/<new-tag>..downstream/desktop-<new-base>
+```
+
+After replaying, recreate the base tag for the new upstream commit, run the verification above, and archive the new release separately. Select upstream release tags as the base rather than the daily master tip.
