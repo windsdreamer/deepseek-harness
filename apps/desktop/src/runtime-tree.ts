@@ -63,7 +63,7 @@ function runtimeFiles(root: string): { path: string; name: string }[] {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name)
       const name = relative(root, path).split(sep).join('/')
-      if (name === DESKTOP_RUNTIME_FILE) continue
+      if (name === DESKTOP_RUNTIME_FILE || entry.name === '.DS_Store' || entry.name.startsWith('._')) continue
       if (entry.isDirectory()) visit(path)
       else if (entry.isFile()) files.push({ path, name })
       else throw new Error(`desktop runtime: unsupported filesystem entry ${name}`)
@@ -229,10 +229,26 @@ export async function verifyDesktopRuntime(
   }
   const actual = await inventoryRuntimeConcurrently(root)
   // Windows has no portable Unix executable permission bits.
-  const comparable = (items: readonly DesktopRuntimeFile[]): unknown => process.platform === 'win32'
-    ? items.map(({ executable: _executable, ...item }) => item) : items
-  if (JSON.stringify(comparable(descriptor.files)) !== JSON.stringify(comparable(actual))) {
-    throw new Error('desktop runtime: integrity verification failed')
+  const expected = new Map(descriptor.files.map(file => [file.path, file]))
+  const current = new Map(actual.map(file => [file.path, file]))
+  const changed = [...new Set([...expected.keys(), ...current.keys()])]
+    .filter((path) => {
+      const before = expected.get(path)
+      const after = current.get(path)
+      if (before === undefined || after === undefined) return true
+      return process.platform === 'win32'
+        ? before.bytes !== after.bytes || before.sha256 !== after.sha256
+        : before.bytes !== after.bytes || before.sha256 !== after.sha256 || before.executable !== after.executable
+    })
+  if (changed.length > 0) {
+    const detail = changed.slice(0, 3).map((path) => {
+      const before = expected.get(path)
+      const after = current.get(path)
+      if (before === undefined) return `unexpected ${path}`
+      if (after === undefined) return `missing ${path}`
+      return `changed ${path} (${before.bytes}->${after.bytes} bytes, executable ${String(before.executable)}->${String(after.executable)})`
+    }).join('; ')
+    throw new Error(`desktop runtime: integrity verification failed: ${detail}`)
   }
   return descriptor
 }

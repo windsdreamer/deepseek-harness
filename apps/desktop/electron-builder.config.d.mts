@@ -10,13 +10,22 @@ export interface DesktopElectronBuilderConfig {
     readonly output: string
   }
   readonly files: readonly [...string[], { readonly from: string, readonly to: 'dsh', readonly filter: readonly ['**/*'] }, { readonly from: string, readonly to: 'dsh/node_modules', readonly filter: readonly ['**/*'] }]
-  readonly extraMetadata: { readonly dshDesktopAppId: string }
+  readonly extraMetadata: {
+    readonly dshDesktopAppId: string
+    readonly dshDesktopUpdateChannel?: string
+    readonly dshDesktopUpdateMode?: 'check-only'
+    readonly dshMandatoryUpdatePolicy?: unknown
+    readonly version?: string
+    readonly dshBuildCommit?: string
+    readonly dshBuildDirty?: boolean
+  }
   readonly asarUnpack: readonly string[]
   readonly extraResources: readonly { readonly from: string, readonly to: 'runtime' | 'icon.png' | 'tray.ico' }[]
   readonly mac: {
     readonly extendInfo: {
       readonly CFBundleLocalizations: readonly string[]
       readonly NSMicrophoneUsageDescription: string
+      readonly NSLocalNetworkUsageDescription: string
     }
     readonly entitlements: string
     readonly entitlementsInherit: string

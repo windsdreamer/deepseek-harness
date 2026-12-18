@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write apps/desktop/docs/update-check-only/README.md
+/:
+  en: 0cf7169a8346e3cb
+  zh: 57546ad83929d2c4
+/desktop-update-detection-without-installing-updates:
+  en: d647e3a111e8003f
+  zh: c77898c6459d2679
+/desktop-update-detection-without-installing-updates/summary:
+  en: 131a5dc541689e28
+  zh: e0fd5fe07c4ab4f7
+/desktop-update-detection-without-installing-updates/platform-scope:
+  en: 16f8736d422c2f91
+  zh: b4249f286910b413
+/desktop-update-detection-without-installing-updates/current-update-path:
+  en: 18035f332de4ce34
+  zh: c02440882d7b9554
+/desktop-update-detection-without-installing-updates/local-check-only-packaging:
+  en: 3ffe591dc46cb332
+  zh: 2b17cdf5caa05f9f
+/desktop-update-detection-without-installing-updates/check-only-runtime-behavior:
+  en: 58181b4663e187f3
+  zh: 55443093015b4086
+/desktop-update-detection-without-installing-updates/verification-and-acceptance:
+  en: de99e7f1320752f5
+  zh: c2f89dfb7a149280
+/desktop-update-detection-without-installing-updates/windows-exploration-checklist:
+  en: 7b419a2fba644380
+  zh: eedff3c7b3388dcb
+/desktop-update-detection-without-installing-updates/linux-status:
+  en: e3df046e83268ad6
+  zh: 39ee9cee2613ddd3
