@@ -1254,6 +1254,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   WebAuthRequest: 'web-server.md',
   WebAuthenticationRule: 'web-server.md',
   WebFallback: 'web-server.md',
+  WebListenerHandle: 'web-server.md',
   PairingRequestId: 'web-server.md',
   PairingDecision: 'web-server.md',
   PairingDecisionResult: 'web-server.md',

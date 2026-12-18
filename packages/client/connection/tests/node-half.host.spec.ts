@@ -401,6 +401,21 @@ describe('connection node half', () => {
     }
   })
 
+  it('trusts an additional non-loopback listener while its Host owns that socket', async () => {
+    const { ctx, connection, dispose } = await mounted()
+    try {
+      expect(connection.allowsRemoteAuthorities).toBe(false)
+      expect(connection.admit(fakeRequest({ host: '10.1.2.3:3080' }))).toEqual({ rejection: 403 })
+      Object.defineProperty(ctx.webServer, 'boundHosts', {
+        value: ['127.0.0.1', '10.1.2.3'], configurable: true,
+      })
+      expect(connection.allowsRemoteAuthorities).toBe(true)
+      expect(connection.admit(fakeRequest({ host: '10.1.2.3:3080' }))).toEqual({ rejection: 401 })
+    } finally {
+      await dispose()
+    }
+  })
+
   it('reserves enough default carrier capacity for the 200 MiB image batch', () => {
     expect(DEFAULT_MAX_REQUEST_BODY_BYTES).toBe(300 * 1024 * 1024)
     expect(DEFAULT_MAX_REQUEST_BODY_BYTES).toBeGreaterThan(Math.ceil(200 * 1024 * 1024 * 4 / 3) + 1024 * 1024)

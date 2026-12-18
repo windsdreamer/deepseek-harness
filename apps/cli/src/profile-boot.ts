@@ -36,6 +36,7 @@ import { installProxyFromEnvironment } from '@deepseek-ai/dsh-http-proxy'
 import { DSH_LAUNCH_ENVIRONMENT_KEY, type LaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment'
 import { provideCmdline, type AppReady } from '@deepseek-ai/dsh-cmdline'
 import { createProcessShutdown, type ProcessShutdown } from './process-shutdown.ts'
+import { acquireHomeWriteLease } from './home-write-lease.ts'
 
 const NAME = 'dsh'
 
@@ -289,13 +290,21 @@ export async function runProfile(options: RunProfileOptions): Promise<{ ctx: Con
     options.environment,
     (message) => { process.stderr.write(`${NAME}: ${message}\n`) },
   )
+  let heldLease: (() => void) | undefined
+  try {
+    heldLease = acquireHomeWriteLease(resolveDshHome())
+  } catch (error) {
+    await disposeProxy()
+    throw error
+  }
+  const releaseHomeLease = heldLease
 
   const app: { current?: Context } = {}
   let disposal: Promise<void> | undefined
   const dispose = (): Promise<void> => disposal ??= (async () => {
     const failures: unknown[] = []
-    for (const release of [() => app.current?.fiber.dispose(), disposeProxy]) {
-      try { await release() } catch (error) { failures.push(error) }
+    for (const release of [() => app.current?.fiber.dispose(), disposeProxy, () => { releaseHomeLease() }]) {
+      try { await Promise.resolve().then(release) } catch (error) { failures.push(error) }
     }
     if (failures.length === 1) throw failures[0]
     if (failures.length > 1) throw new AggregateError(failures, 'dsh: profile cleanup failed')
