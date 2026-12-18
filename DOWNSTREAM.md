@@ -25,7 +25,7 @@ When a change is generic enough to be accepted upstream, submit it separately fr
 - **App identity**: unsigned local verification builds use the upstream local-build identity (`com.deepseek.harness`, labelled DSH Local Build). Signed internal distribution builds start from the upstream test preset (`DSH_DESKTOP_APP_ID=com.deepseek.dsh`); they replace or share an official installation's identity and user data, so release notes must state this. A side-by-side build with a distinct app id is out of scope.
 - **Platforms**: macOS arm64 is verified locally. macOS x64 and Windows x64 are required targets but need their own build machines. Linux currently does not support the remote-service feature and is not an acceptance target.
 - **Signing**: unsigned packages are for internal verification only and cannot publish or auto-update. Signed distribution needs the upstream macOS signing/notarization and Windows code-signing setup described in `apps/desktop/packaging/README.md` and `apps/desktop/windows-signing/README.md`.
-- **Updates**: default distribution is manual. Do not point downstream builds at the official automatic-update feed. The check-only local macOS feed (`DSH_DESKTOP_LOCAL_UPDATE_FEED`) is available only for unsigned local macOS builds and is not a signed release mechanism; Windows and signed builds use manual distribution until a separate downstream feed is configured.
+- **Updates**: default distribution is manual. Do not point downstream signed builds at the official automatic-update feed. Unsigned local macOS builds are packaged with `DSH_DESKTOP_LOCAL_UPDATE_FEED=official` to enable check-only detection against the official stable feed; the app reports a newer official version without downloading or installing it. Without that variable the package has no `app-update.yml` and **Check for Updates** fails with `desktop update: this application has no packaged update source`. Check-only detection is available only for unsigned local macOS builds and is not a signed release mechanism; Windows and signed builds use manual distribution until a separate downstream feed is configured.
 
 ## Build commands
 
@@ -37,8 +37,9 @@ pnpm run build
 pnpm run typecheck
 pnpm --dir apps/desktop run check:package
 
-# macOS arm64, unsigned internal verification build
-pnpm --dir apps/desktop run package:mac:arm64:unsigned --build-version 0.3.0-rc.3.20261218.1
+# macOS arm64, unsigned internal verification build with check-only official update detection
+DSH_DESKTOP_LOCAL_UPDATE_FEED=official \
+  pnpm --dir apps/desktop run package:mac:arm64:unsigned --build-version 0.3.0-rc.3.20261218.2
 
 # macOS arm64, signed build (requires machine preset and Apple credentials)
 DSH_PACKAGING_CONFIG_DIR=/absolute/config DSH_PACKAGING_PRESET=test \
