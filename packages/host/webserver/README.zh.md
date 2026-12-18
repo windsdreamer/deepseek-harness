@@ -56,6 +56,10 @@ kind: "package-reference"
 
 `ctx.webServer.protocol` 读出所绑定监听是 `'http:'` 还是 `'https:'`，因此按传输层制定请求策略（会话 Cookie 的 `Secure` 属性、来源检查）的插件只需读一个源自配置的值，无需检查 socket，也无需信任转发头。客户端仍会校验你提供的证书：本载体不附带信任库、不做 HTTP 到 HTTPS 的重定向，也不发送 HSTS 头。
 
+### 附加监听器
+
+`listenAdditional(host, port)` 在同一个服务里再绑定一个明文 HTTP 监听器。它与配置监听器共享命名路由、upgrade 路由、fallback、gzip 中间件和授权，并返回 `WebListenerHandle`；其 `close()` 只停止并销毁该监听器自己的连接。`boundHosts` 列出配置地址以及所有存活的附加地址，供来源检查接受每个具体接口。主监听器仍是 `host`、`port`、`protocol` 与 `getOrigin()` 描述的监听器。附加监听器要求主监听器为明文 HTTP，拒绝通配符或非法地址，且生命周期不超过服务本身。
+
 ### 注册路由
 
 WebServer 事件以发起它的 WebServer 为 Cordis subject。普通监听器仅接收相同 `webServer` isolation 中的事件；`{ global: true }` 明确跳过此过滤。请求处理、页面注入和入口 URL 收集均遵循此规则。自定义发起者也必须把自己的 WebServer 实例作为 subject 传入。
@@ -138,6 +142,7 @@ index 启动输入分两层，按页面所代表的 Peer 计算。`collectIndexI
 
 - **不管理证书生命周期**：`tls` 只提供激活时存在的 PEM 文件——载体从不申请、续期或监视它们，并采用 Node 默认的 TLS 策略。替换证书需要重新加载。
 - **凭据与来源策略需要准入监听器**——载体执行路由声明，但不自行验证凭据。无人决策时，认证路由返回503，匿名路由仍可访问；活动 Connection 监听器对两者均执行来源检查。
+- **附加监听器只提供明文 HTTP**——`listenAdditional` 共享主监听器的路由与授权管线，但不会打开 TLS 监听器；主监听器也必须为明文 HTTP。
 - **Socket 选项固定不变**：配置只选择绑定宿主与端口；在具体部署产生需求前，backlog 和其他 socket 设置仍保持内部实现。
 
 <a id="dev-note"></a>

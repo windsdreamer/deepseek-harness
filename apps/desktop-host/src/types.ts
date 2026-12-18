@@ -7,6 +7,16 @@
  */
 import type { SharedTextureCapabilities } from '@deepseek-ai/dsh-shared-texture'
 
+/** Observed state of the optional LAN listener owned by this Desktop Host. */
+export interface DesktopHostLanAccessSnapshot {
+  readonly listening: boolean
+  readonly bindIp: string | null
+  readonly port: number | null
+  readonly origin: string | null
+  /** Current launch-token URL for the LAN authority; Main keeps it out of renderer state. */
+  readonly loginUrl: string | null
+}
+
 /** Host control request; Main validates every field before Electron or native work. */
 export type SharedTextureHostRequest =
   | { op: 'capabilities' }
