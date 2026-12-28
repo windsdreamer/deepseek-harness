@@ -9,7 +9,23 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Adds the client-level tab strip and the local **Remote service** controls to the DSH Desktop document. On Windows and Linux, the strip occupies the reserved window caption row, centered in the window between the Application/Edit menus and the window controls, so the original application frame starts directly below the caption; on macOS, it stays in the 36px `shell.header` row, centered on the window clear of the traffic lights. Tabs shrink to a minimum width with ellipsis and then scroll horizontally when the centered span is too narrow; fullscreen keeps the strip visible and recentered. Its tabs switch between the original DSH client, the Desktop-owned remote-service controls, and named LAN DSH clients without opening a browser popup.
+Adds a client-level tab strip to DSH Desktop for switching between the client, the local Remote service controls, and named LAN DSH clients. Remote mode shares the current Host with LAN clients and keeps each guest session isolated. Use it to manage LAN access and client tabs without opening browser popups.
+
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Further Exploration](#further-exploration)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## Use this package
+
+The tab strip adds client-level tabs to the DSH Desktop document. On Windows and Linux, the strip occupies the reserved window caption row, centered in the window between the Application/Edit menus and the window controls, so the original application frame starts directly below the caption; on macOS, it stays in the 36px `shell.header` row, centered on the window clear of the traffic lights. Tabs shrink to a minimum width with ellipsis and then scroll horizontally when the centered span is too narrow; fullscreen keeps the strip visible and recentered. Its tabs switch between the original DSH client, the Desktop-owned remote-service controls, and named LAN DSH clients without opening a browser popup.
 
 The **Remote service** panel calls a Desktop preload bridge. The main process owns the desired on/off flag and asks the current Desktop Host to add an additional listener on the LAN IPv4 and port 3080. Local and LAN clients therefore share one Host, one Session store, and one Workspace registry; turning remote mode off closes only the LAN listener. On Windows, the main process checks the Windows firewall rule and prepares it through a hidden helper only when needed; on macOS, it creates no firewall rule and reads the system Application Firewall global state read-only. Unsupported platforms refuse remote mode with a localized error. No standalone management server or scheduled task is required. Web pages, including a DSH instance opened through the LAN, do not see the strip or the bridge.
 
@@ -17,11 +33,38 @@ LAN connections appear after the two fixed tabs. Each open LAN tab shows its con
 
 Connection names, normalized addresses, the open-tab set, and closed saved connections are stored in local browser storage. A login link's token stays in the plugin instance's memory only and is cleared by a client restart. Login cookies live in a persistent guest partition keyed by the host, so a later open can reuse the signed-in session without storing the token.
 
-## Registration
+-----
+
+<a id="understand-the-implementation"></a>
+## Understand the implementation
 
 The plugin activates only when the Desktop preload exposes `dshDesktop.lanService`. It registers the `desktopTabs` locale namespace; local `lan-service`, `lan-connections`, and placeholder `lan-client` keys in the root-scoped `main` slot; `DesktopTabs` in the root-scoped `shell.header` slot; and the `desktop-lan-clients` entry in the root-scoped `shell.overlay` list. The node entry is inert.
 
+-----
+
+<a id="further-exploration"></a>
+## Further Exploration
+
+- [ui-layout](../ui-layout/README.md) — provides the `shell.header` and `shell.overlay` slots used by this package.
+- [ui-sidebar-browser](../ui-sidebar-browser/README.md) — owns the persistent guest policy used for LAN DSH clients.
+- [connection](../connection/README.md) — provides the browser-side primitives used by connected clients.
+- [webserver](../../host/webserver/README.md) — provides the Host's additional LAN listener.
+- [Desktop packaging](../../../apps/desktop/README.md) — describes building and running the Desktop shell.
+
+-----
+
+<a id="model-experience"></a>
+## Model Experience
+
+None, as this package only renders client chrome and registers no model context, tools, or Session events.
+
+#### KV Cache effect
+
+None; this package neither assembles nor sends a provider request.
+
 ## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
 
 - The LAN listener lives in the current Desktop Host, runs only while that Host is alive, and is supported on Windows and macOS; other platforms refuse remote mode. This version uses the OS-selected LAN IPv4 and port 3080.
 - The Windows and Linux centered strip width is bounded by the caption menus and window controls; at the 520px minimum window width it scrolls horizontally.
@@ -35,6 +78,12 @@ The plugin activates only when the Desktop preload exposes `dshDesktop.lanServic
 - A LAN client is an isolated guest under the existing sidebar-browser guest policy. Downloads and unapproved page permissions remain blocked; session cookies are persistent, while a token-only login link must be entered again after the client exits if the saved session expires.
 - Closing a LAN tab keeps its saved name and address and destroys that guest view. The **+** manager can reopen it. Removing a connection also deletes its saved name and login seed; it does not delete the remote DSH's own sessions.
 
-## Model Experience
+<a id="dev-note"></a>
+### Dev Note
 
-None. This package only renders client chrome.
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

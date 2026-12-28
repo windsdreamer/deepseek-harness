@@ -26,15 +26,15 @@ The guidance is not all-platform. macOS arm64 and Windows x64 have their own fee
 - [update-coordinator.ts](../../src/update-coordinator.ts) enables ordinary updates only when `app.isPackaged` is true and `app-update.yml` exists beside `app.asar` in the platform resources directory (`Contents/Resources` on macOS, `resources` on Windows). Without that file, `check()` fails with `desktop update: this application has no packaged update source` before `electron-updater` sends a request.
 - Existing automation only calls `checkForUpdates()`: `autoDownload` and `autoInstallOnAppQuit` are false. A newer version produces `phase: 'available'`, but the application does not download automatically.
 - A feed alone is not a strict no-install guarantee. `openUpdatePrompt()` in [main.ts](../../src/main.ts) can call `updateDownload` after `available`, then enter installation confirmation. Check-only builds pair the feed with the manifest flag and coordinator guards described below.
-- A local macOS arm64 package built without the feed has `com.deepseek.harness`, version `0.3.0-rc.3`, no `Resources/app-update.yml`, no mandatory-update policy in its manifest, and `publish: null` from [electron-builder-config.mjs](../../scripts/electron-builder-config.mjs). Its manifest field `dshDesktopUpdateChannel: stable` is only a channel preference, not a feed URL.
+- A local macOS arm64 package built without the feed has `com.deepseek.harness`, version `0.4.0-rc.1`, no `Resources/app-update.yml`, no mandatory-update policy in its manifest, and `publish: null` from [electron-builder-config.mjs](../../scripts/electron-builder-config.mjs). Its manifest field `dshDesktopUpdateChannel: stable` is only a channel preference, not a feed URL.
 
-Observed official feed values on 2026-12-17:
+Observed official feed values on 2026-12-28:
 
 | Target | Feed URL | Metadata file | Result at inspection |
 | --- | --- | --- | --- |
-| macOS arm64 | `https://download.deepseek.com/dsh-desk/feeds/mac-arm64/` | `stable-mac.yml` | Reachable; `version: 0.3.0-rc.3`, equal to the local package. |
+| macOS arm64 | `https://download.deepseek.com/dsh-desk/feeds/mac-arm64/` | `stable-mac.yml` | Reachable; `version: 0.4.0-rc.1`, equal to the local package. |
 | macOS x64 | `https://download.deepseek.com/dsh-desk/feeds/mac-x64/` | `stable-mac.yml` | URL derived by `resolveDesktopAutoUpdateConfig`; not fetched. |
-| Windows x64 | `https://download.deepseek.com/dsh-desk/feeds/win-x64/` | `stable.yml` | URL from the same production helper; HTTP 200 with `version: 0.3.0-rc.3`, equal to the local package. |
+| Windows x64 | `https://download.deepseek.com/dsh-desk/feeds/win-x64/` | `stable.yml` | URL from the same production helper; HTTP 200 with `version: 0.4.0-rc.1`, equal to the local package. |
 
 The macOS arm64 values were copied from the `Contents/Resources/app-update.yml` of the official `com.deepseek.dsh` application installed on this machine:
 
@@ -102,7 +102,7 @@ Acceptance criteria for a rebuilt unsigned package with a configured check-only 
 
 The Windows check-only package uses the same coordinator guards as macOS: `download()` and `install()` return the current state without calling `downloadUpdate()`, `beforeRestart()`, or `quitAndInstall()`, and the explicit **Check for Updates…** prompt shows an available version with only **Close**. Windows unsigned packaging still carries its required mandatory-update policy; the check-only coordinator guards also keep mandatory-flow download and install actions inert. Do not remove that policy to support check-only detection.
 
-For a local acceptance check, inspect `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/resources/app-update.yml` and confirm it uses `provider: generic`, the `win-x64` production feed URL, `channel: stable`, and the builder's `updaterCacheDirName`. The production metadata URL is `https://download.deepseek.com/dsh-desk/feeds/win-x64/stable.yml`; on 2026-12-17 it returned HTTP 200 with `version: 0.3.0-rc.3`, equal to this package. A controlled feed that returns a higher version is the way to verify the available-version prompt. Confirm that detection requests only metadata and that no update archive, downloaded-update cache, or installation is produced.
+For a local acceptance check, inspect `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/resources/app-update.yml` and confirm it uses `provider: generic`, the `win-x64` production feed URL, `channel: stable`, and the builder's `updaterCacheDirName`. The production metadata URL is `https://download.deepseek.com/dsh-desk/feeds/win-x64/stable.yml`; on 2026-12-28 it returned HTTP 200 with `version: 0.4.0-rc.1`, equal to this package. A controlled feed that returns a higher version is the way to verify the available-version prompt. Confirm that detection requests only metadata and that no update archive, downloaded-update cache, or installation is produced.
 
 ## Linux status
 

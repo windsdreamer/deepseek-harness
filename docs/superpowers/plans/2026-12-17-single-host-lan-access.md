@@ -1,5 +1,7 @@
 # Single-host LAN access implementation plan
 
+English | [中文](2026-12-17-single-host-lan-access.zh.md)
+
 > **For agentic workers:** execute inline; each task ends with its focused test or gate.
 
 **Goal:** Desktop local and LAN clients use listeners of one DSH Host, with one writer lease per home.
