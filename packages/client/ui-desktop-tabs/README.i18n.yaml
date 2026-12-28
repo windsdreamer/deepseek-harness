@@ -9,14 +9,29 @@
   en: d391657e43affbe5
   zh: 6238715e02814a26
 /deepseek-ai-dsh-client-ui-desktop-tabs/summary:
-  en: 4c570e6df68cbdad
-  zh: d4b9e8393de2e147
-/deepseek-ai-dsh-client-ui-desktop-tabs/registration:
-  en: 6adf28be1f16b7b4
-  zh: 5a2a4e5fcf201e07
-/deepseek-ai-dsh-client-ui-desktop-tabs/known-limitations-and-deferred-work:
-  en: 0498c4327d91bb24
-  zh: da18d95a0287daa3
+  en: 4d25b6967c9ab302
+  zh: ad8066c9d1b62fed
+/deepseek-ai-dsh-client-ui-desktop-tabs/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-client-ui-desktop-tabs/use-this-package:
+  en: b87a182531a7b0c8
+  zh: f6dd025572d3e660
+/deepseek-ai-dsh-client-ui-desktop-tabs/understand-the-implementation:
+  en: 58a94b10e02db9e9
+  zh: fd8b98faf43f0999
+/deepseek-ai-dsh-client-ui-desktop-tabs/further-exploration:
+  en: 7a39033a8d812c0f
+  zh: 59904cb053f20666
 /deepseek-ai-dsh-client-ui-desktop-tabs/model-experience:
-  en: bfc3d27650314eac
-  zh: 36137bd590578928
+  en: 51c6a3b16ec2e68e
+  zh: 1b7cecb0b05ddca9
+/deepseek-ai-dsh-client-ui-desktop-tabs/model-experience/kv-cache-effect:
+  en: ca75c51c89c2c9b0
+  zh: de54f3467ef3b9be
+/deepseek-ai-dsh-client-ui-desktop-tabs/known-limitations-and-deferred-work:
+  en: 9dd018bf2fd424b2
+  zh: 5b46348f35c08fa3
+/deepseek-ai-dsh-client-ui-desktop-tabs/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98

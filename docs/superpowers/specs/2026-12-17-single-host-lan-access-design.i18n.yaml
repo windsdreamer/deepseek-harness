@@ -1,0 +1,22 @@
+# Bilingual-pair consistency record for 2026-12-17-single-host-lan-access-design.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/superpowers/specs/2026-12-17-single-host-lan-access-design.md
+/single-host-lan-access-design:
+  en: b3380fa5918e1676
+  zh: 87a62719525475ab
+/single-host-lan-access-design/problem:
+  en: 06867b9145ecb91a
+  zh: 5082fa04a8d3a5e4
+/single-host-lan-access-design/chosen-approach:
+  en: c9f28b1de28f77c1
+  zh: af6b71f3d4005ad4
+/single-host-lan-access-design/security-and-lifecycle:
+  en: a0bfff6d47a01875
+  zh: 5ae1f0426db1f3e0
+/single-host-lan-access-design/rejected-alternatives:
+  en: 0745cf09aeaa8b42
+  zh: fdc65b70ed62d8ef
+/single-host-lan-access-design/verification:
+  en: 6dafd9ecd0fc8e7e
+  zh: faf7169ba7f4deca

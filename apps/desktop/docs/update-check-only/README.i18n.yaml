@@ -3,32 +3,32 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write apps/desktop/docs/update-check-only/README.md
 /:
-  en: 0cf7169a8346e3cb
-  zh: 57546ad83929d2c4
+  en: f1eea23f58e598a6
+  zh: 62664160f6c2dd3a
 /desktop-update-detection-without-installing-updates:
   en: d647e3a111e8003f
   zh: c77898c6459d2679
 /desktop-update-detection-without-installing-updates/summary:
-  en: 131a5dc541689e28
-  zh: e0fd5fe07c4ab4f7
+  en: 1e4f185000623d05
+  zh: e38872e05858ab02
 /desktop-update-detection-without-installing-updates/platform-scope:
-  en: 16f8736d422c2f91
-  zh: b4249f286910b413
+  en: 02448334132cec92
+  zh: 02c7dfa9c0c97923
 /desktop-update-detection-without-installing-updates/current-update-path:
-  en: 18035f332de4ce34
-  zh: c02440882d7b9554
+  en: 26053bf1427c42e5
+  zh: 0bda4d3627244eab
 /desktop-update-detection-without-installing-updates/local-check-only-packaging:
-  en: 3ffe591dc46cb332
-  zh: 2b17cdf5caa05f9f
+  en: 38bf944d7c541b74
+  zh: 9d61fc45ef87e318
 /desktop-update-detection-without-installing-updates/check-only-runtime-behavior:
   en: 58181b4663e187f3
   zh: 55443093015b4086
 /desktop-update-detection-without-installing-updates/verification-and-acceptance:
-  en: de99e7f1320752f5
-  zh: c2f89dfb7a149280
-/desktop-update-detection-without-installing-updates/windows-exploration-checklist:
-  en: 7b419a2fba644380
-  zh: eedff3c7b3388dcb
+  en: 08fd5161c756b0f1
+  zh: e03dfa67b5cab056
+/desktop-update-detection-without-installing-updates/windows-x64-check-only-packaging:
+  en: 4d1485a782a579ec
+  zh: 9d5253230e762c67
 /desktop-update-detection-without-installing-updates/linux-status:
   en: e3df046e83268ad6
   zh: 39ee9cee2613ddd3

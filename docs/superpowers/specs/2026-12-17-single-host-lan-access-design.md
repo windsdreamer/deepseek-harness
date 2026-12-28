@@ -1,5 +1,7 @@
 # Single-host LAN access design
 
+English | [中文](2026-12-17-single-host-lan-access-design.zh.md)
+
 **Status:** accepted (2026-12-17)
 
 ## Problem
