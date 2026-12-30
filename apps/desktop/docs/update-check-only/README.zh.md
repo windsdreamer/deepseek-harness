@@ -26,15 +26,15 @@ description: "打包或验收只检测更新而不安装的本地 Desktop 构建
 - [update-coordinator.ts](../../src/update-coordinator.ts) 仅在 `app.isPackaged` 为 true 且平台的资源目录中、`app.asar` 旁存在 `app-update.yml` 时启用普通更新（macOS 是 `Contents/Resources`，Windows 是 `resources`）。缺少该文件时，`check()` 会在 `electron-updater` 发出请求前以 `desktop update: this application has no packaged update source` 失败。
 - 现有自动化只调用 `checkForUpdates()`：`autoDownload` 与 `autoInstallOnAppQuit` 均为 false。更高版本产生 `phase: 'available'`，但应用不会自动下载。
 - 仅添加 feed 不能保证绝不安装。`available` 后，[main.ts](../../src/main.ts) 的 `openUpdatePrompt()` 可能调用 `updateDownload` 并随后进入安装确认。仅检测构建将 feed 与下文的清单标记及协调器保护配合使用。
-- 未设置 feed 构建的本地 macOS arm64 包使用 `com.deepseek.harness`、版本 `0.4.0-rc.1`，没有 `Resources/app-update.yml`，清单中没有强制更新策略，[electron-builder-config.mjs](../../scripts/electron-builder-config.mjs) 为其设置 `publish: null`。其清单字段 `dshDesktopUpdateChannel: stable` 只是渠道偏好，不是 feed URL。
+- 未设置 feed 构建的本地 macOS arm64 包使用 `com.deepseek.harness`、版本 `0.4.0-rc.2`，没有 `Resources/app-update.yml`，清单中没有强制更新策略，[electron-builder-config.mjs](../../scripts/electron-builder-config.mjs) 为其设置 `publish: null`。其清单字段 `dshDesktopUpdateChannel: stable` 只是渠道偏好，不是 feed URL。
 
-2026-12-28 观察到的官方 feed：
+2026-12-30 观察到的官方 feed：
 
 | 目标 | Feed URL | 元数据文件 | 检查时的结果 |
 | --- | --- | --- | --- |
-| macOS arm64 | `https://download.deepseek.com/dsh-desk/feeds/mac-arm64/` | `stable-mac.yml` | 可访问；`version: 0.4.0-rc.1`，与本地包相同。 |
+| macOS arm64 | `https://download.deepseek.com/dsh-desk/feeds/mac-arm64/` | `stable-mac.yml` | 可访问；`version: 0.4.0-rc.2`，与本地包相同。 |
 | macOS x64 | `https://download.deepseek.com/dsh-desk/feeds/mac-x64/` | `stable-mac.yml` | URL 由 `resolveDesktopAutoUpdateConfig` 推导；未请求该地址。 |
-| Windows x64 | `https://download.deepseek.com/dsh-desk/feeds/win-x64/` | `stable.yml` | 同一 production 辅助函数给出的 URL；HTTP 200，`version: 0.4.0-rc.1`，与本地包相同。 |
+| Windows x64 | `https://download.deepseek.com/dsh-desk/feeds/win-x64/` | `stable.yml` | 同一 production 辅助函数给出的 URL；HTTP 200，`version: 0.4.0-rc.2`，与本地包相同。 |
 
 macOS arm64 的取值抄录自本机官方 `com.deepseek.dsh` 应用的 `Contents/Resources/app-update.yml`：
 
@@ -102,7 +102,7 @@ pnpm run package:desktop:win:x64:unsigned
 
 Windows 仅检测包使用与 macOS 相同的协调器保护：`download()` 与 `install()` 直接返回当前状态，不调用 `downloadUpdate()`、`beforeRestart()` 或 `quitAndInstall()`；显式**检查更新…**提示在检测到新版本时只显示**关闭**按钮。Windows 未签名包仍带有必需的强制更新策略，仅检测协调器保护也会让强制更新流程中的下载、安装动作保持无效。不要为了启用仅检测检测而移除该策略。
 
-本地验收时检查 `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/resources/app-update.yml`，确认其中使用 `provider: generic`、`win-x64` 的 production feed URL、`channel: stable` 以及构建器的 `updaterCacheDirName`。production 元数据地址是 `https://download.deepseek.com/dsh-desk/feeds/win-x64/stable.yml`；2026-12-28 返回 HTTP 200 和 `version: 0.4.0-rc.1`，与本包相同。要验证“可用新版本”的提示，应使用返回更高版本的受控 feed。确认检测只请求元数据，不产生更新归档、已下载缓存或安装。
+本地验收时检查 `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked/resources/app-update.yml`，确认其中使用 `provider: generic`、`win-x64` 的 production feed URL、`channel: stable` 以及构建器的 `updaterCacheDirName`。production 元数据地址是 `https://download.deepseek.com/dsh-desk/feeds/win-x64/stable.yml`；2026-12-30 返回 HTTP 200 和 `version: 0.4.0-rc.2`，与本包相同。要验证“可用新版本”的提示，应使用返回更高版本的受控 feed。确认检测只请求元数据，不产生更新归档、已下载缓存或安装。
 
 ## Linux 状态
 

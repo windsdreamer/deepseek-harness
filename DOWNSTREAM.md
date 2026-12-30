@@ -4,8 +4,9 @@ This fork carries a downstream patch set for the Desktop remote-service and LAN 
 
 ## Baseline and branches
 
-- Upstream base: `upstream-base/0.4.0-rc.1` (same commit as upstream release tag `dsh-v0.4.0-rc.1`).
-- Downstream branch: `downstream/desktop-0.4.0-rc.1`.
+- Upstream base: `upstream-base/0.4.0-rc.2` (same commit as upstream release tag `dsh-v0.4.0-rc.2`).
+- Downstream branch: `downstream/desktop-0.4.0-rc.2`.
+- Previous rc.1 downstream branch (kept for rollback): `downstream/desktop-0.4.0-rc.1`, release tag `lan-v0.4.0-rc.1.20261228.1`, based on `upstream-base/0.4.0-rc.1`.
 - Previous rc.4 downstream branch (kept for rollback): `downstream/desktop-0.3.0-rc.4`, release tag `lan-v0.3.0-rc.4.20261218.2`, based on `upstream-base/0.3.0-rc.4`.
 - Previous rc.3 downstream branch (kept for rollback): `downstream/desktop-lan`, based on `upstream-base/0.3.0-rc.3`.
 - Backup of the original five-commit branch: `backup/master-lan-20261218`.
@@ -15,7 +16,7 @@ This fork carries a downstream patch set for the Desktop remote-service and LAN 
 ## Working agreement (follow-up convention)
 
 - **`master` is upstream-only.** Keep it identical to `upstream/master`; do not commit downstream features, downstream experiments, or downstream-only docs to `master`. Advance it only by fast-forward from `upstream/master` and push it to `origin/master`.
-- **All feature work is based on the current downstream branch.** `downstream/desktop-0.4.0-rc.1` is the active integration branch for the remote-service and LAN DSH features. Larger changes may use topic branches created from this branch, then return to it by fast-forward or merge.
+- **All feature work is based on the current downstream branch.** `downstream/desktop-0.4.0-rc.2` is the active integration branch for the remote-service and LAN DSH features. Larger changes may use topic branches created from this branch, then return to it by fast-forward or merge.
 - **Upstreamable fixes stay separate.** When a change is generic enough for upstream, develop it separately from a `master`-based branch, open the upstream PR, and remove that commit from the downstream patch set after upstream merges it.
 - **Each upstream release gets a new downstream base.** Create a new `downstream/desktop-<new-base>` branch from the current downstream branch, rebase it onto the new upstream release commit, recreate the `upstream-base/<new-base>` tag, and update this document.
 - **Release tags are immutable.** Tag the exact downstream commit that produced the archived installer with `lan-v<build-version>` and push the tag; never move or reuse a published release tag.
@@ -25,11 +26,11 @@ This fork carries a downstream patch set for the Desktop remote-service and LAN 
 ### Daily change flow
 
 ```sh
-git switch downstream/desktop-0.4.0-rc.1
+git switch downstream/desktop-0.4.0-rc.2
 git pull --ff-only
 
 # Optional topic branch for a larger change
-git switch -c feat/my-change downstream/desktop-0.4.0-rc.1
+git switch -c feat/my-change downstream/desktop-0.4.0-rc.2
 ```
 
 Implement, test, and commit on the downstream branch (or its topic branch), then build and archive the installer from that commit.
@@ -47,8 +48,8 @@ git push origin master
 
 ```sh
 git fetch upstream --tags
-git switch -c downstream/desktop-<new-base> downstream/desktop-0.4.0-rc.1
-git rebase --onto upstream/<new-tag> upstream-base/0.4.0-rc.1
+git switch -c downstream/desktop-<new-base> downstream/desktop-0.4.0-rc.2
+git rebase --onto upstream/<new-tag> upstream-base/0.4.0-rc.2
 git tag upstream-base/<new-base> upstream/<new-tag>
 ```
 
@@ -74,7 +75,7 @@ When a change is generic enough to be accepted upstream, submit it separately fr
 
 ## Build commands
 
-Use a clean checkout of the downstream commit with the pnpm pinned by `packageManager` and a Node installation that includes `include/node` development headers (`pnpm run build` compiles the host Node-API addon). Replace the version with a new `0.4.0-rc.1.YYYYMMDD.N` value for every build.
+Use a clean checkout of the downstream commit with the pnpm pinned by `packageManager` and a Node installation that includes `include/node` development headers (`pnpm run build` compiles the host Node-API addon). Replace the version with a new `0.4.0-rc.2.YYYYMMDD.N` value for every build.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -84,19 +85,19 @@ pnpm --dir apps/desktop run check:package
 
 # macOS arm64, unsigned internal verification build with check-only official update detection
 DSH_DESKTOP_LOCAL_UPDATE_FEED=official \
-  pnpm --dir apps/desktop run package:mac:arm64:unsigned --build-version 0.4.0-rc.1.20261228.1
+  pnpm --dir apps/desktop run package:mac:arm64:unsigned --build-version 0.4.0-rc.2.20261230.1
 
 # macOS arm64, signed build (requires machine preset and Apple credentials)
 DSH_PACKAGING_CONFIG_DIR=/absolute/config DSH_PACKAGING_PRESET=test \
-  pnpm --dir apps/desktop run package:mac:arm64 --build-version 0.4.0-rc.1.20261228.1
+  pnpm --dir apps/desktop run package:mac:arm64 --build-version 0.4.0-rc.2.20261230.1
 
 # Windows x64, unsigned internal verification build with check-only official update detection
 # Set DSH_DESKTOP_LOCAL_UPDATE_FEED=official in .env.windows first.
-pnpm --dir apps/desktop run package:win:x64:unsigned --build-version 0.4.0-rc.1.20261228.1
+pnpm --dir apps/desktop run package:win:x64:unsigned --build-version 0.4.0-rc.2.20261230.1
 
 # Windows x64 signed build (run on a Windows x64 machine with the machine preset)
 DSH_PACKAGING_CONFIG_DIR=C:\absolute\config DSH_PACKAGING_PRESET=test \
-  pnpm --dir apps/desktop run package:win:x64 --build-version 0.4.0-rc.1.20261228.1
+  pnpm --dir apps/desktop run package:win:x64 --build-version 0.4.0-rc.2.20261230.1
 ```
 
 Signed artifacts are written under `apps/desktop/.desktop-build/targets/<target>/artifacts/`; unsigned artifacts are under `.../unsigned-artifacts/`. Confirm the artifact manifest records the downstream commit and `dshBuildDirty: false` before archiving it. Copy final artifacts and checksums into the ignored `release/` directory.
@@ -125,9 +126,9 @@ Manual acceptance on each target platform: enable/disable remote service and ver
 
 ```sh
 git fetch upstream --tags
-git switch -c downstream/desktop-<new-base> downstream/desktop-0.4.0-rc.1
-git rebase --onto upstream/<new-tag> upstream-base/0.4.0-rc.1
-git range-diff upstream-base/0.4.0-rc.1..downstream/desktop-0.4.0-rc.1 upstream/<new-tag>..downstream/desktop-<new-base>
+git switch -c downstream/desktop-<new-base> downstream/desktop-0.4.0-rc.2
+git rebase --onto upstream/<new-tag> upstream-base/0.4.0-rc.2
+git range-diff upstream-base/0.4.0-rc.2..downstream/desktop-0.4.0-rc.2 upstream/<new-tag>..downstream/desktop-<new-base>
 ```
 
 After replaying, recreate the base tag for the new upstream commit, run the verification above, and archive the new release separately. Select upstream release tags as the base rather than the daily master tip.
