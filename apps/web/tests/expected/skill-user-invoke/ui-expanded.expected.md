@@ -1,5 +1,5 @@
 - banner:
-  - navigation "Session hierarchy": /user-invoke-demo @"meeting notes-this-i
+  - navigation "Session hierarchy": workspace / /user-invoke-demo @"meeting notes-this-i
   - text: Standard mode
   - button "Session panel"
   - button "More actions"

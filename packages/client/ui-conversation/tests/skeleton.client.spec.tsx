@@ -570,6 +570,23 @@ describe('ConversationRoot resident composer', () => {
     expect(b.open).toHaveBeenCalledWith(sid('root'))
   })
 
+  it('shows the owning workspace before the session title', () => {
+    const b = mount(sessionSnapshotOf(), [{ ...workspace('one'), title: 'Workspace One', sessionIds: [SID] }])
+    const hierarchy = b.view.getByRole('navigation', { name: '会话层级' })
+    expect(hierarchy.textContent).toBe('Workspace One/Child')
+    expect(within(hierarchy).getByText('Workspace One').tagName).toBe('SPAN')
+  })
+
+  it('keeps the workspace ahead of subagent breadcrumbs', () => {
+    const b = mount(sessionSnapshotOf(), undefined, undefined, { summaryOrigin: 'subagent' })
+    expect(b.view.getByRole('navigation', { name: '会话层级' }).textContent).toBe('one/Root/Child')
+  })
+
+  it('omits the workspace prefix when no workspace owns the session', () => {
+    const b = mount(sessionSnapshotOf(), [])
+    expect(b.view.getByRole('navigation', { name: '会话层级' }).textContent).toBe('Child')
+  })
+
   it('leads a side conversation back to its source without the subagent lineage', () => {
     const b = mount(sessionSnapshotOf(), undefined, undefined, { summaryOrigin: 'side' })
     fireEvent.click(b.view.getByRole('button', { name: 'Root' }))

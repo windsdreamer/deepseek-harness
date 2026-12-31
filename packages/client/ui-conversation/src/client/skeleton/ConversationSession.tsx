@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, startTransition } fr
 import clsx from 'clsx'
 import { Button, IconEllipsisOutlineRegular, Menu, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   ConversationSessionHeaderSlotProps, ConversationSessionSlotProps, ConversationViewActionsOwnerProps,
@@ -108,7 +109,7 @@ function equalBreadcrumbs(left: readonly Breadcrumb[], right: readonly Breadcrum
  * @returns Session navigation controls, with title and tabs after conversation starts.
  */
 export function ConversationSessionHeader({
-  sessionId, hideChrome, useSessions, useConversationViews, useStore,
+  sessionId, hideChrome, useSessions, useWorkspaces, useConversationViews, useStore,
   renderSlot, renderFactorySlot, open, useContextMenu, selectView, setPinned, t, useEntryPins, useEntryActions,
 }: ConversationSessionHeaderProps) {
   const { getTriggerProps } = useContextMenu()
@@ -116,6 +117,13 @@ export function ConversationSessionHeader({
   const selectedId = useStore(s => s.view)
   const active = resolveActiveView(tabs, selectedId)
   const ancestry = useSessions(s => deriveAncestry(s, sessionId), equalBreadcrumbs)
+  const workspace = useWorkspaces(s => s.items.find(item =>
+    ancestry.some(crumb => item.sessionIds.includes(crumb.id))
+    || item.sessionIds.includes(sessionId),
+  ))
+  const workspaceLabel = workspace === undefined
+    ? undefined
+    : workspaceDisplayTitle(workspace.title, t('workspace.defaultName'))
   const unpinned = useEntryPins(ids => ids)
   const hasEntryActions = useEntryActions(registered => registered)
   const showTabs = !hideChrome && tabs.length > 1
@@ -158,6 +166,12 @@ export function ConversationSessionHeader({
           <>
             <div className={css.titleCluster}>
               <nav className={css.crumbs} aria-label={t('session.hierarchy')}>
+                {workspaceLabel !== undefined && (
+                  <span className={css.crumbSeg}>
+                    <span className={css.crumb} title={workspaceLabel}>{workspaceLabel}</span>
+                    <span className={css.crumbSep}>/</span>
+                  </span>
+                )}
                 {ancestry.map((summary, index) => {
                   const last = index === ancestry.length - 1
                   // The current crumb has no navigation, so it is plain text
