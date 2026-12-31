@@ -891,16 +891,23 @@ import * as React from 'react'
     function aggregateStatus(tasks) {
       let waiting = false
       let running = false
-      let failed = false
       for (const task of tasks) {
         if (task.status === 'waiting') waiting = true
         else if (task.status === 'running') running = true
-        else if (task.status === 'failed') failed = true
       }
       if (waiting) return 'waiting'
       if (running) return 'running'
-      if (failed) return 'failed'
-      return 'completed'
+      // Ignore an older failure after a newer task has settled the session.
+      let latest = null
+      let latestAt = -Infinity
+      for (const task of tasks) {
+        const at = task.completedAt ?? task.updatedAt ?? 0
+        if (at > latestAt) {
+          latest = task
+          latestAt = at
+        }
+      }
+      return latest?.status === 'failed' ? 'failed' : 'completed'
     }
 
     function compareInfo(left, right) {

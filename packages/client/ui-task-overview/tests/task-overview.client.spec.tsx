@@ -176,4 +176,33 @@ describe('task overview Client', () => {
     await waitFor(() => { expect(view.container.querySelector('.lto-lightError')).not.toBeNull() }, { timeout: 3000 })
     client.dispose()
   })
+
+  it('uses the latest settled task for a session row despite an earlier failure', async () => {
+    const earlierFailure = task('s1:1', 's1', 1, 'Earlier failure', 'failed', 'Root Session', 20)
+    const client = createClient([
+      earlierFailure,
+      task('s1:2', 's1', 2, 'Latest task', 'running', 'Root Session'),
+    ])
+    const entry = client.entries.find(item => item.options.name === 'leftbar')
+    if (entry === undefined) throw new Error('task overview panel was not registered')
+    const view = renderEntry(entry)
+    await waitFor(() => { expect(client.fetchMock).toHaveBeenCalled() })
+    await waitFor(() => { expect(view.container.querySelector('.lto-sessionRow .lto-status-running')).not.toBeNull() }, { timeout: 3000 })
+
+    client.setTasks([
+      earlierFailure,
+      task('s1:2', 's1', 2, 'Latest task', 'completed', 'Root Session', 30),
+    ])
+    await waitFor(() => { expect(view.container.querySelector('.lto-sessionRow .lto-status-completed')).not.toBeNull() }, { timeout: 3000 })
+    expect(view.container.querySelector('.lto-sessionRow .lto-status-failed')).toBeNull()
+
+    client.setTasks([
+      earlierFailure,
+      task('s1:2', 's1', 2, 'Latest task', 'completed', 'Root Session', 30),
+      task('s1:3', 's1', 3, 'New failure', 'failed', 'Root Session', 40),
+    ])
+    await waitFor(() => { expect(view.container.querySelector('.lto-sessionRow .lto-status-failed')).not.toBeNull() }, { timeout: 3000 })
+    expect(view.container.querySelector('.lto-sessionRow .lto-status-completed')).toBeNull()
+    client.dispose()
+  })
 })
