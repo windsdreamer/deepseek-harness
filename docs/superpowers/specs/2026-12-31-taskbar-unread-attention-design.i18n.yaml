@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for 2026-12-31-taskbar-unread-attention-design.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/superpowers/specs/2026-12-31-taskbar-unread-attention-design.md
+/taskbar-unread-attention-for-completed-tasks:
+  en: 7419262a054bca11
+  zh: 998faf5f6ef42528
+/taskbar-unread-attention-for-completed-tasks/problem:
+  en: f186d6feb51e9e40
+  zh: 6b9081a10e6d1675
+/taskbar-unread-attention-for-completed-tasks/decision:
+  en: e1c1dd9d95e98406
+  zh: 1a7fb7fede0c4fdc
+/taskbar-unread-attention-for-completed-tasks/scope:
+  en: 479ae84395fa17b9
+  zh: 7568424158e2f786
+/taskbar-unread-attention-for-completed-tasks/data-flow-and-ownership:
+  en: 5f02795138464060
+  zh: 7c93bfab1e8d54ea
+/taskbar-unread-attention-for-completed-tasks/behaviour:
+  en: 8c1455dda16e063a
+  zh: cc225070ff19bf5b
+/taskbar-unread-attention-for-completed-tasks/behaviour/renderer:
+  en: 8c543445cbb46dc3
+  zh: 103f9c58b43f6ed0
+/taskbar-unread-attention-for-completed-tasks/behaviour/main-process:
+  en: 0e87a467c566846a
+  zh: 7d3a4815e4467920
+/taskbar-unread-attention-for-completed-tasks/interface-and-assets:
+  en: f80af1abe11ba137
+  zh: 652e7c933ceb6d9f
+/taskbar-unread-attention-for-completed-tasks/failure-handling:
+  en: db38af965a39f7f2
+  zh: d34522ac37f7e251
+/taskbar-unread-attention-for-completed-tasks/verification:
+  en: 3fa0cf5cd4eca3e2
+  zh: 8135635570dd9d50
+/taskbar-unread-attention-for-completed-tasks/alternatives-considered:
+  en: 6719c04c4425fe06
+  zh: a2a11a1deb239d3b
