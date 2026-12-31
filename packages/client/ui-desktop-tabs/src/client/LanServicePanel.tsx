@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DesktopLanServiceError } from '../types.ts'
 import type { LanServicePanelInjected } from './contract.ts'
+import { isLanServiceApplying } from './lan-service.ts'
 import css from './LanServicePanel.module.css'
 
 /** Full props of the remote-service main panel. */
@@ -68,11 +69,8 @@ export function LanServicePanel({ t, useService, refresh, setRemoteMode, copyLog
 
   const firewall = status?.firewall
   const firewallOpen = firewall?.kind === 'managed' && firewall.enabled
-  const firewallRequired = firewall?.kind === 'managed' && !firewall.enabled
   const systemFirewallOn = firewall?.kind === 'system' && firewall.enabled
-  const applying = status !== undefined && (status.remoteMode
-    ? !status.listening || firewallRequired
-    : status.listening || (firewall?.kind === 'managed' && firewall.exists))
+  const applying = status !== undefined && isLanServiceApplying(status)
 
   return (
     <div className={css.page} data-lan-service-panel="">

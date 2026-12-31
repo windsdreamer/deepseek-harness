@@ -51,6 +51,7 @@ kind: "package-group"
 | [`ui-code-viewer/`](ui-code-viewer/README.zh.md) | `code.viewer` Factory 的提供者：带语法高亮、查找与复制的只读 CodeMirror 查看器 | — |
 | [`ui-attachment/`](ui-attachment/README.zh.md) | 注册输入框与消息图片的附件呈现 | — |
 | [`ui-layout/`](ui-layout/README.zh.md) | 排列应用的主要区域 | — |
+| [`ui-task-overview/`](ui-task-overview/README.zh.md) | 添加跨工作区的任务总览栏、状态灯和完成通知 | — |
 | [`ui-desktop-tabs/`](ui-desktop-tabs/README.zh.md) | 增加桌面客户端级页签条 | — |
 | [`ui-device-info/`](ui-device-info/README.zh.md) | 按需读取当前页面的浏览器和设备信息 | `ctx.deviceInfo` |
 | [`ui-responsive/`](ui-responsive/README.zh.md) | 以 `useMediaQuery` 与 `useMobile` 向每个 Slot 组件提供页面的媒体查询结果和设备类别 | — |

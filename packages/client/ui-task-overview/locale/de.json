@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Aufgabenübersicht",
+    "description": "Fügt zwischen Navigationsleiste und Hauptbereich eine Spalte „Aufgabenübersicht“ hinzu. Sie verfolgt jeden Gesprächsdurchgang über Arbeitsbereiche und Sitzungen hinweg in Echtzeit als in Bearbeitung, wartend, abgeschlossen oder fehlgeschlagen, behält abgeschlossene und fehlgeschlagene Einträge mit Abschlusszeit und unterstützt Suche, Statusfilter, manuelles Entfernen und Erinnerungen. Wählen Sie eine Aufgabe aus, um ihre Sitzung zu öffnen. Wartend bedeutet, dass der Agent für eine Genehmigung oder Antwort pausiert. Einträge werden auf diesem Rechner für dieses Profil gespeichert und überstehen Neustarts. Durchgänge von Subagenten und Nebenunterhaltungen werden unter ihrer übergeordneten Sitzung angezeigt."
+  }
+}

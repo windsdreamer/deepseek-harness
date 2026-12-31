@@ -27,9 +27,11 @@ function context() {
   const localeRegister = vi.fn((_namespace: string, _dictionaries: Record<string, Record<string, string>>) => unregister)
   const selectPanel = vi.fn()
   const panelInfo = { getSnapshot: () => ({ activePanelId: null }) }
+  const connectionState = { getSnapshot: () => 'connected' as const, subscribe: () => () => {} }
   return {
     ctx: {
       effect: (callback: () => () => void) => { callback() },
+      connection: { state: connectionState },
       layout: { selectPanel, panelInfo },
       locale: { register: localeRegister },
       slots: { inject: injectSlot, register },
@@ -38,6 +40,7 @@ function context() {
     injectSlot,
     localeRegister,
     selectPanel,
+    connectionState,
   }
 }
 
@@ -58,8 +61,8 @@ const bridge = {
 }
 
 describe('ui-desktop-tabs apply', () => {
-  it('requires slots, locale, and layout', () => {
-    expect(inject).toEqual(['slots', 'locale', 'layout'])
+  it('requires slots, locale, layout, and connection', () => {
+    expect(inject).toEqual(['slots', 'locale', 'layout', 'connection'])
   })
 
   it('stays absent from non-Desktop pages, including LAN-hosted pages', () => {
@@ -90,6 +93,7 @@ describe('ui-desktop-tabs apply', () => {
     expect(registrations[4]?.[0]).toMatchObject({ name: 'shell.overlay', id: 'desktop-lan-clients', locale: 'desktopTabs' })
     expect(registrations[4]?.[1]).toBe(LanClientsOverlay)
     const show = registrations[3]?.[0].inject?.() as DesktopTabsInjected
+    expect(show.hooks.connection).toBe(b.connectionState)
     show.showCurrent()
     expect(b.selectPanel).toHaveBeenLastCalledWith(null)
     show.showRemoteService()

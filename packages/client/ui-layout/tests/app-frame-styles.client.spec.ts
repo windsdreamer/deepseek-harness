@@ -61,4 +61,11 @@ describe('AppFrame.module.css', () => {
   it('leaves the open drawer untransformed so fixed descendants escape its clip', () => {
     expect(rule('.frame[data-sidebar-drawer] .sidebarCol', 'transform:')).toContain('transform: none;')
   })
+
+  it('reserves the macOS leading strip above a visible left auxiliary column', () => {
+    const selector = ":global([data-platform='darwin']) .frame[data-sidebar-collapsed]:not([data-leftbar-collapsed]) .leftbarCol"
+    expect(rule(selector)).toContain('box-sizing: border-box;')
+    expect(rule(selector)).toContain('padding-top: var(--dsh-frame-top-clearance, 0px);')
+    expect(rule('.frame[data-leftbar-collapsed] .leftbarCol')).toBe('display: none;')
+  })
 })

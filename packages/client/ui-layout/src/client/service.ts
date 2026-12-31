@@ -36,6 +36,10 @@ export interface ILayout {
   beginNavigation(): AbortSignal
   /** Toggle the sidebar panel (closed ⟷ contract default width). */
   toggleSidebar(): void
+  /** Report the left auxiliary column as shown; its occupant renders the column and its close control. */
+  openLeftbar(): void
+  /** Report the left auxiliary column as hidden: no track, no handle. */
+  closeLeftbar(): void
   /**
    * Report the right panel's presentation without changing its expanded state.
    * @param track - whether the normal panel width reserves a grid track,
@@ -97,6 +101,16 @@ export class LayoutController implements ILayout {
   /** Toggle the sidebar panel (closed ⟷ contract default width). */
   toggleSidebar(): void {
     this.panels.toggleSidebar()
+  }
+
+  /** Report the left auxiliary column as shown. */
+  openLeftbar(): void {
+    this.panels.openLeftbar()
+  }
+
+  /** Report the left auxiliary column as hidden. */
+  closeLeftbar(): void {
+    this.panels.closeLeftbar()
   }
 
   /** Report the right panel's track and fullscreen presentation. */

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Onglets du bureau",
+    "description": "Ajoute des onglets au niveau du client dans DSH Desktop pour basculer entre le client actuel, les contrôles locaux du service distant et les clients DSH du réseau local nommés."
+  }
+}

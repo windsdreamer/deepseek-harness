@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Task overview",
+    "description": "Adds a Task overview column between the navigation sidebar and the main area. It tracks each conversation turn across workspaces and sessions in real time as in progress, waiting, completed, or failed, keeps completed and failed records with their completion time, and supports search, status filtering, manual removal, and reminders. Select a task to open its session. Waiting means the agent is paused for an approval or an answer. Records are stored on this machine for this profile and survive restarts. Subagent and side-conversation turns are listed under their parent session."
+  }
+}

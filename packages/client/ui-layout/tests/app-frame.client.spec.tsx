@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { AppFrame } from '../src/client/AppFrame.tsx'
 import type { AppFrameProps } from '../src/client/AppFrame.tsx'
-import type { MainPanelId, RightbarOwnerProps, SidebarOwnerProps } from '../src/client/index.ts'
+import type { LeftbarOwnerProps, MainPanelId, RightbarOwnerProps, SidebarOwnerProps } from '../src/client/index.ts'
 import { createLayoutStore } from '../src/client/stores.ts'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -37,6 +37,7 @@ let nextFrame: number
 let originalTitle: string
 let foldedLandscape: SnapshotStore<boolean>
 let sidebarOccupied: SnapshotStore<boolean>
+let leftbarOccupied: SnapshotStore<boolean>
 const restoreProperties: (() => void)[] = []
 
 function replaceProperty<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): void {
@@ -101,6 +102,7 @@ function mountFrame(windowWidth = frameWidth, content?: AppFrameProps['renderSlo
       usePanelInfo={usePanelInfo}
       useFoldedLandscape={bindSnapshotSelector(foldedLandscape)}
       useSidebarOccupied={bindSnapshotSelector(sidebarOccupied)}
+      useLeftbarOccupied={bindSnapshotSelector(leftbarOccupied)}
       useSessionStatus={useSessionStatus}
       useSessionRetainInfo={() => undefined}
       useContextMenu={contextMenuHook()} useResource={useResource}
@@ -116,22 +118,33 @@ function mountFrame(windowWidth = frameWidth, content?: AppFrameProps['renderSlo
     ...utils, instance, frame, slotCalls,
     rerenderFrame: () => { utils.rerender(element()) },
     rightOwner: () => slotCalls.findLast(c => c.key === 'rightbar')!.props as RightbarOwnerProps,
+    leftbarOwner: () => slotCalls.findLast(c => c.key === 'leftbar')!.props as LeftbarOwnerProps,
     sidebarOwner: () => slotCalls.findLast(c => c.key === 'sidebar')!.props as SidebarOwnerProps,
   }
 }
 
 /* The template delegates the squeeze to the grid (jsdom does no layout, so
-   specs read the specified tracks): [sidebar px, rightbar growth limit].
+   specs read the specified tracks): [sidebar px, optional leftbar px, center
+   minimum, rightbar growth limit].
    The centre's protected minimum must accompany an open right track. */
-function tracks(frame: HTMLElement): number[] {
-  const match = /^([\d.]+)px minmax\((0|400)px, 1fr\) minmax\(0px, ([\d.]+)px\)$/.exec(frame.style.gridTemplateColumns)
+function parseTracks(frame: HTMLElement): { sidebar: number; leftbar: number; rightbar: number } {
+  const match = /^([\d.]+)px (?:([\d.]+)px )?minmax\((0|400)px, 1fr\) minmax\(0px, ([\d.]+)px\)$/.exec(frame.style.gridTemplateColumns)
   if (match === null) throw new Error(`unexpected template: ${frame.style.gridTemplateColumns}`)
-  const rightbar = Number(match[3])
-  if ((match[2] === '400') !== (rightbar > 0)) throw new Error(`centre minimum out of step: ${frame.style.gridTemplateColumns}`)
-  return [Number(match[1]), rightbar]
+  const rightbar = Number(match[4])
+  if ((match[3] === '400') !== (rightbar > 0)) throw new Error(`centre minimum out of step: ${frame.style.gridTemplateColumns}`)
+  return { sidebar: Number(match[1]), leftbar: match[2] === undefined ? 0 : Number(match[2]), rightbar }
 }
 
-function handleFor(frame: HTMLElement, side: 'sidebar' | 'rightbar'): HTMLElement {
+function leftbarTrack(frame: HTMLElement): number {
+  return parseTracks(frame).leftbar
+}
+
+function tracks(frame: HTMLElement): number[] {
+  const parsed = parseTracks(frame)
+  return [parsed.sidebar, parsed.rightbar]
+}
+
+function handleFor(frame: HTMLElement, side: 'sidebar' | 'leftbar' | 'rightbar'): HTMLElement {
   const handle = frame.querySelector<HTMLElement>(`[data-side="${side}"]`)
   if (handle === null) throw new Error(`missing ${side} resize handle`)
   return handle
@@ -161,6 +174,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', ResizeObserverStub)
   foldedLandscape = createSnapshotStore(false)
   sidebarOccupied = createSnapshotStore(true)
+  leftbarOccupied = createSnapshotStore(false)
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     const id = nextFrame++
@@ -240,6 +254,7 @@ describe('AppFrame', () => {
     const { frame, getByTestId } = mountFrame()
     expect(getByTestId('main-content').getAttribute('data-entry-key')).toBe('conversation')
     expect(getByTestId('sidebar-content')).toBeTruthy()
+    expect(getByTestId('leftbar-content')).toBeTruthy()
     expect(getByTestId('rightbar-content')).toBeTruthy()
     expect(getByTestId('shell.header-content').parentElement?.hasAttribute('data-shell-header')).toBe(true)
     expect(getByTestId('shell.bottom-content').parentElement?.hasAttribute('data-shell-bottom')).toBe(true)
@@ -899,5 +914,57 @@ describe('sidebar drawer', () => {
     resize(767)
     expect(sidebarOwner().collapsed).toBe(true)
     expect(tracks(frame)).toEqual([0, 0])
+  })
+})
+
+describe('AppFrame left auxiliary column', () => {
+  it('reserves a track between the sidebar and center only while occupied and shown', () => {
+    const { frame, instance, leftbarOwner, getByTestId } = mountFrame()
+    expect(leftbarTrack(frame)).toBe(0)
+    expect(getByTestId('leftbar-content')).toBeTruthy()
+    expect(leftbarOwner()).toEqual({ width: 320, viewportWidth: 1920, canShow: true })
+    expect(frame.querySelector('[data-side="leftbar"]')).toBeNull()
+    act(() => { instance.actions.openLeftbar() })
+    expect(leftbarTrack(frame)).toBe(0)
+    act(() => { leftbarOccupied.set(true) })
+    expect(leftbarTrack(frame)).toBe(320)
+    expect(handleFor(frame, 'leftbar').style.left).toBe('600px')
+    act(() => { instance.actions.closeLeftbar() })
+    expect(leftbarTrack(frame)).toBe(0)
+    expect(frame.querySelector('[data-side="leftbar"]')).toBeNull()
+  })
+
+  it('resizes the left auxiliary column from its rendered width', () => {
+    leftbarOccupied.set(true)
+    const { frame, instance } = mountFrame()
+    act(() => { instance.actions.openLeftbar() })
+    const handle = handleFor(frame, 'leftbar')
+    expect(handle.style.left).toBe('600px')
+    drag(handle, 600, 680)
+    expect(instance.getSnapshot().layoutInfo.leftbar).toBe(400)
+    expect(leftbarTrack(frame)).toBe(400)
+    expect(handle.style.left).toBe('680px')
+    drag(handleFor(frame, 'leftbar'), 680, 0)
+    expect(instance.getSnapshot().layoutInfo.leftbar).toBe(260)
+  })
+
+  it('keeps the left auxiliary column when the right panel cannot fit alongside', () => {
+    leftbarOccupied.set(true)
+    const { frame, instance, rightOwner } = mountFrame()
+    act(() => { instance.actions.openLeftbar(); instance.actions.openRightbar(true, false) })
+    resize(1200)
+    // The sidebar and left column leave 200px beside the protected centre: the right panel concedes.
+    expect(leftbarTrack(frame)).toBe(320)
+    expect(tracks(frame)[1]).toBe(0)
+    expect(rightOwner().canShow).toBe(false)
+  })
+
+  it('drops the track and reports ineligibility when the center cannot stay protected', () => {
+    leftbarOccupied.set(true)
+    const { frame, instance, leftbarOwner } = mountFrame()
+    act(() => { instance.actions.openLeftbar() })
+    resize(600)
+    expect(leftbarTrack(frame)).toBe(0)
+    expect(leftbarOwner()).toEqual({ width: 0, viewportWidth: 600, canShow: false })
   })
 })

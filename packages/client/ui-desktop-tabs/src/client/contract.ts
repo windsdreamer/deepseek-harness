@@ -1,4 +1,5 @@
 /** Shared tab identities and injected operations for the Desktop client chrome. */
+import type { ConnectionState } from '@deepseek-ai/dsh-client-connection/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { DesktopBrowserBridge } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
@@ -16,8 +17,12 @@ export const LAN_CLIENT_PANEL_ID = 'lan-client' as MainPanelId
 
 /** Operations injected into the client-level tab strip. */
 export interface DesktopTabsInjected {
-  /** Reactive named connections, open tab ids, and transient login seeds. */
-  readonly hooks: { readonly tabs: ObservableSnapshot<DesktopTabsState> }
+  /** Reactive named connections, open tab ids, transient login seeds, cached remote-service state, and browser connection state. */
+  readonly hooks: {
+    readonly tabs: ObservableSnapshot<DesktopTabsState>
+    readonly service: ObservableSnapshot<LanServiceViewState>
+    readonly connection: ObservableSnapshot<ConnectionState | undefined>
+  }
   /** Show the original local DSH application. */
   readonly showCurrent: () => void
   /** Show the Desktop-owned remote-service panel. */

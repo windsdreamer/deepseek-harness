@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Desktop-Tabs",
+    "description": "Fügt DSH Desktop clientseitige Tabs hinzu, um zwischen dem aktuellen Client, den lokalen Remote-Service-Steuerelementen und benannten LAN-DSH-Clients zu wechseln."
+  }
+}

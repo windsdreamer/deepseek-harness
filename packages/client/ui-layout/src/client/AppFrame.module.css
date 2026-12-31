@@ -35,6 +35,14 @@
 
 :global([data-windows-titlebar]) .centerCol {
   background: var(--dsw-alias-bg-base);
+}
+
+:global([data-windows-titlebar]) .frame[data-leftbar-collapsed] .centerCol {
+  border-radius: var(--dsh-windows-content-radius) 0 0 0;
+  corner-shape: round;
+}
+
+:global([data-windows-titlebar]) .frame:not([data-leftbar-collapsed]) .leftbarCol {
   border-radius: var(--dsh-windows-content-radius) 0 0 0;
   corner-shape: round;
 }
@@ -67,6 +75,19 @@
   border-right: 0.5px solid var(--dsw-alias-border-l3);
 }
 
+.leftbarCol {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+  border-right: 0.5px solid var(--dsw-alias-border-l3);
+}
+
+.frame[data-leftbar-collapsed] .leftbarCol {
+  display: none;
+}
+
 .centerCol {
   grid-column: 2;
   grid-row: 2;
@@ -74,6 +95,10 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.frame:not([data-leftbar-collapsed]) .centerCol {
+  grid-column: 3;
 }
 
 .mainPanel {
@@ -181,6 +206,11 @@
   border-left: 0.5px solid var(--dsw-alias-border-l3);
 }
 
+:global([data-platform='darwin']) .leftbarCol {
+  border-left: 0.5px solid var(--dsw-alias-border-l3);
+  border-right: none;
+}
+
 /* The right track paints the base ground on the transparent frame: while the
    track and the occupant's translateX slide ride the same curve, the grid
    eases in layout and the transform on the compositor, so frames where they
@@ -192,12 +222,22 @@
 
 /* The darwin closed sidebar has no rail: the centre reaches the window edge,
    where a separator would draw a seam against nothing. */
-:global([data-platform='darwin']) [data-sidebar-collapsed] .centerCol {
+:global([data-platform='darwin']) .frame[data-sidebar-collapsed] .leftbarCol {
+  border-left: none;
+}
+
+:global([data-platform='darwin']) .frame[data-sidebar-collapsed]:not([data-leftbar-collapsed]) .leftbarCol {
+  box-sizing: border-box;
+  padding-top: var(--dsh-frame-top-clearance, 0px);
+}
+
+:global([data-platform='darwin']) .frame[data-sidebar-collapsed][data-leftbar-collapsed] .centerCol {
   border-left: none;
 }
 
 /* Only the main panel can place content under the leading window controls. */
 .sidebarCol,
+.leftbarCol,
 .rightbarCol,
 .bottomRow,
 .overlayLayer,
@@ -308,6 +348,10 @@
   position: relative;
   min-width: 0;
   overflow: visible;
+}
+
+.frame:not([data-leftbar-collapsed]) .rightbarCol {
+  grid-column: 4;
 }
 
 .frame[data-sidebar-drawer] {

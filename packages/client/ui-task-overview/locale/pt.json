@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Visão geral de tarefas",
+    "description": "Adiciona uma coluna «Visão geral de tarefas» entre a barra de navegação e a área principal. Ela acompanha em tempo real cada turno de conversa em todos os workspaces e sessões como em andamento, aguardando, concluído ou falhou, mantém os registros concluídos e com falha com o horário de conclusão e oferece busca, filtro por status, remoção manual e lembretes. Selecione uma tarefa para abrir sua sessão. Aguardando significa que o agente está pausado para uma aprovação ou resposta. Os registros são armazenados neste computador para este perfil e sobrevivem a reinicializações. Turnos de subagentes e conversas paralelas são exibidos sob sua sessão pai."
+  }
+}

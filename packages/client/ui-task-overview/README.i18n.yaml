@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-task-overview/README.md
+/:
+  en: 794bd36f8d0e6f7b
+  zh: 1cb3dc15a1b895a1
+/task-overview:
+  en: fd369bd1c139eaf2
+  zh: a276201bc28b026c
+/task-overview/summary:
+  en: 9794dc6895b943ce
+  zh: b2476ab6ca09ad47
+/task-overview/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 5d37835d32e3f53c
+/task-overview/use-this-package:
+  en: ebd7e54e9d81fede
+  zh: 485e900a8413c316
+/task-overview/understand-the-implementation:
+  en: e87cf5b5a6f3eb42
+  zh: 8e6853e4c48b05e1
+/task-overview/further-exploration:
+  en: 99d63e493959f546
+  zh: 12b56f0d1d15be12
+/task-overview/model-experience:
+  en: 4d93db56283ea6e9
+  zh: b01ff3c6b1dc8314
+/task-overview/model-experience/kv-cache-effect:
+  en: 70ee967738eb15f0
+  zh: 087eadae7bda804f
+/task-overview/known-limitations-and-deferred-work:
+  en: 366701269b1fbceb
+  zh: aa71381f825567ee
+/task-overview/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Vue d’ensemble des tâches",
+    "description": "Ajoute une colonne « Vue d’ensemble des tâches » entre la barre de navigation et la zone principale. Elle suit en temps réel chaque tour de conversation dans tous les espaces de travail et toutes les sessions comme en cours, en attente, terminé ou échoué, conserve les entrées terminées et échouées avec leur heure de fin et prend en charge la recherche, le filtrage par statut, la suppression manuelle et les rappels. Sélectionnez une tâche pour ouvrir sa session. En attente signifie que l’agent est en pause pour une approbation ou une réponse. Les entrées sont enregistrées sur cette machine pour ce profil et persistent après un redémarrage. Les tours des sous-agents et des conversations annexes sont affichés sous leur session parente."
+  }
+}

@@ -1,5 +1,6 @@
 /** Desktop client top-level tabs: local client, remote service, and named LAN DSH clients. */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-connection/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -26,10 +27,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     /** Desktop client tab bar copy. */
     desktopTabs: DesktopTabsKey
   }
+
+  interface SlotMap {
+    /**
+     * Optional entries to the left of the client-level tab strip. Rendered
+     * beside the fixed Current client and Remote service tabs, so a plugin can
+     * show its own status there without replacing the strip.
+     */
+    'desktop.tabs.leading': { kind: 'list'; scope: 'root' }
+  }
 }
 
 /** Services required by the desktop tabs plugin. */
-export const inject = ['slots', 'locale', 'layout']
+export const inject = ['slots', 'locale', 'layout', 'connection']
 
 /**
  * Register the top-level tabs and remote-service panel only when the packed
@@ -103,9 +113,10 @@ export function apply(ctx: ClientContext): void {
   }, LanClientBackdrop))
   ctx.slots.inject('shell.header', () => ctx.slots.register({
     name: 'shell.header',
+    children: { 'desktop.tabs.leading': { kind: 'list', scope: 'root' } },
     locale: 'desktopTabs',
     inject: (): DesktopTabsInjected => ({
-      hooks: { tabs: tabs.store },
+      hooks: { tabs: tabs.store, service: service.store, connection: ctx.connection.state },
       showCurrent: () => { ctx.layout.selectPanel(null) },
       showRemoteService: () => { ctx.layout.selectPanel(REMOTE_SERVICE_PANEL_ID) },
       showLanConnections,

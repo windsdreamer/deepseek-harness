@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Resumen de tareas",
+    "description": "Añade una columna «Resumen de tareas» entre la barra de navegación y el área principal. Sigue en tiempo real cada turno de conversación en todos los espacios de trabajo y sesiones como en curso, en espera, completado o fallido, conserva los registros completados y fallidos con su hora de finalización y admite búsqueda, filtrado por estado, eliminación manual y recordatorios. Selecciona una tarea para abrir su sesión. En espera significa que el agente está pausado para una aprobación o una respuesta. Los registros se guardan en este equipo para este perfil y sobreviven a los reinicios. Los turnos de subagentes y conversaciones secundarias se muestran bajo su sesión principal."
+  }
+}

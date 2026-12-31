@@ -348,6 +348,10 @@
     - id: ui-sidebar-right
       name: '@deepseek-ai/dsh-client-ui-sidebar-right'
 
+    # Cross-workspace task overview column and Desktop tab status lights.
+    - id: task-overview
+      name: '@deepseek-ai/dsh-client-ui-task-overview'
+
 
     - id: office-kit
       name: '@deepseek-ai/dsh-office-kit'

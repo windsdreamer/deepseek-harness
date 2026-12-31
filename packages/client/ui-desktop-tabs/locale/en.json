@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Desktop tabs",
+    "description": "Adds client-level tabs to DSH Desktop for switching between the current client, the local Remote service controls, and named LAN DSH clients."
+  }
+}

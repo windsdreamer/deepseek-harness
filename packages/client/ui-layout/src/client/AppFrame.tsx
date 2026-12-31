@@ -19,13 +19,15 @@ export interface AppFrameInjected {
     foldedLandscape: HostObservable<boolean>
     /** Whether a plugin occupies the `sidebar` slot; an unoccupied frame reserves no sidebar column. */
     sidebarOccupied: HostObservable<boolean>
+    /** Whether a plugin occupies the `leftbar` slot; an unoccupied frame reserves no auxiliary column. */
+    leftbarOccupied: HostObservable<boolean>
   }
 }
 
 /** Full composed props: runtime, child slots, store, locale, and injected posture. */
 export type AppFrameProps =
   & PropsRuntime<'root'>
-  & PropsRenderSlots<'sidebar' | 'main' | 'rightbar' | 'shell.header' | 'shell.bottom' | 'shell.overlay' | 'shell.leading'>
+  & PropsRenderSlots<'sidebar' | 'leftbar' | 'main' | 'rightbar' | 'shell.header' | 'shell.bottom' | 'shell.overlay' | 'shell.leading'>
   & PropsStore<ReturnType<typeof createLayoutStore>>
   & PropsLocale<'common'>
   & InjectFace<AppFrameInjected>
@@ -74,7 +76,7 @@ function markCollapsedCaption(column: HTMLDivElement | null): void {
  * width preference with the rendered drag base.
  * `side` keys the hover-reveal CSS to the owning column.
  */
-function DragHandle(props: { side: 'sidebar' | 'rightbar'; left: number; onStart: () => void; onDrag: (dx: number) => void; onEnd: () => void }) {
+function DragHandle(props: { side: 'sidebar' | 'leftbar' | 'rightbar'; left: number; onStart: () => void; onDrag: (dx: number) => void; onEnd: () => void }) {
   const [dragging, setDragging] = useState(false)
   const origin = useRef(0)
   const latest = useRef(0)
@@ -140,13 +142,14 @@ function DragHandle(props: { side: 'sidebar' | 'rightbar'; left: number; onStart
   )
 }
 
-/** The three-column frame (see module doc). */
+/** The column frame: navigation sidebar, left auxiliary column, center, and right column. */
 export function AppFrame({
   useStore,
   useSessions,
   usePanelInfo,
   useFoldedLandscape,
   useSidebarOccupied,
+  useLeftbarOccupied,
   actions,
   renderSlot,
   t,
@@ -156,6 +159,7 @@ export function AppFrame({
   const viewport = layoutInfo.viewportWidth
   const foldedLandscape = useFoldedLandscape(matches => matches)
   const sidebarOccupied = useSidebarOccupied(occupied => occupied)
+  const leftbarOccupied = useLeftbarOccupied(occupied => occupied)
 
   // Track the frame's own box (not the window): rAF-throttled ResizeObserver.
   useLayoutEffect(() => {
@@ -199,6 +203,8 @@ export function AppFrame({
     ? 0
     : layoutInfo.sidebar === 0 ? SIDEBAR_DEFAULT : layoutInfo.sidebar
   const rightbarPreference = layoutInfo.rightbar ?? viewport * RIGHTBAR_DEFAULT_RATIO
+  const leftbarPreference = layoutInfo.leftbar
+  const leftbarRequested = leftbarOccupied && layoutInfo.leftbarShown
   // Desktop reopen controls occupy the frame's shell.leading seat (macOS) or
   // the Windows caption row; neither platform keeps an icon rail.
   const darwin = document.documentElement.dataset.platform === 'darwin'
@@ -207,9 +213,14 @@ export function AppFrame({
   // include that space before the occupant's first shown report arrives.
   const normal = computeColumns(
     viewport, !layoutInfo.rightbarShown && narrow ? 0 : sidebarPreference, rightbarPreference, collapsedWidth, centeredSidebar,
+    leftbarRequested ? leftbarPreference : 0,
+  )
+  const leftbarNormal = computeColumns(
+    viewport, drawer ? 0 : sidebarPreference, 0, collapsedWidth, centeredSidebar, leftbarPreference,
   )
   const cols = computeColumns(
     viewport, drawer ? 0 : sidebarPreference, layoutInfo.rightbarTrack ? rightbarPreference : 0, collapsedWidth, centeredSidebar,
+    leftbarRequested ? leftbarPreference : 0,
   )
   const colsRef = useRef(cols)
   colsRef.current = cols
@@ -220,6 +231,7 @@ export function AppFrame({
   // concession-clamped panel must not jump back to the stored preference);
   // it stays frozen for the whole gesture so dx deltas do not compound.
   const sidebarBase = useRef(0)
+  const leftbarBase = useRef(0)
   const rightbarBase = useRef(0)
   // Track-level transitions pause for the whole gesture: eased tracks would
   // detach the column edge from the pointer (AppFrame.module.css).
@@ -227,7 +239,7 @@ export function AppFrame({
   // Animate discrete toggles only. A simultaneous viewport change indicates responsive collapse and
   // must track resizing immediately. Restart the fallback timer when another toggle interrupts.
   const [animating, setAnimating] = useState(0)
-  const trackToggle = `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}`
+  const trackToggle = `${sidebarCollapsed}:${cols.leftbar > 0}:${layoutInfo.rightbarTrack}:${centeredSidebar}`
   const previousToggle = useRef(trackToggle)
   const previousViewport = useRef(viewport)
   // Arm the transition before child layout effects measure the new column widths.
@@ -264,6 +276,10 @@ export function AppFrame({
   const onSidebarStart = useCallback(() => { sidebarBase.current = colsRef.current.sidebar; setDragging(true) }, [])
   const onSidebarDrag = useCallback((dx: number) => {
     actions.setSidebar(sidebarBase.current + dx)
+  }, [actions])
+  const onLeftbarStart = useCallback(() => { leftbarBase.current = colsRef.current.leftbar; setDragging(true) }, [])
+  const onLeftbarDrag = useCallback((dx: number) => {
+    actions.setLeftbar(leftbarBase.current + dx)
   }, [actions])
   const onRightbarStart = useCallback(() => { rightbarBase.current = rightbarWidth.current; setDragging(true) }, [])
   const onRightbarDrag = useCallback((dx: number) => {
@@ -305,11 +321,12 @@ export function AppFrame({
       className={css.frame}
       style={{
         gridTemplateColumns:
-          `${cols.sidebar}px minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`,
+          `${cols.sidebar}px ${cols.leftbar > 0 ? `${cols.leftbar}px ` : ''}minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`,
       }}
       data-sidebar-collapsed={sidebarCollapsed || undefined}
       data-sidebar-drawer={drawer || undefined}
       data-sidebar-instant={drawer && sidebarCollapsed && sidebarTransition.instant || undefined}
+      data-leftbar-collapsed={cols.leftbar === 0 || undefined}
       data-rightbar-collapsed={cols.rightbar === 0 || undefined}
       data-rightbar-fullscreen={layoutInfo.rightbarFullscreen || undefined}
       data-rightbar-instant={layoutInfo.rightbarInstant || undefined}
@@ -332,6 +349,13 @@ export function AppFrame({
         {...inertProps(drawer && sidebarCollapsed)}>
         {sidebar}
       </div>
+      <div className={css.leftbarCol} data-leftbar-col {...inertProps(drawerOpen)}>
+        {renderSlot('leftbar', {
+          width: leftbarNormal.leftbar,
+          viewportWidth: viewport,
+          canShow: leftbarNormal.leftbar > 0,
+        })}
+      </div>
       <>
         <CenterColumn inert={drawerOpen}>{main}</CenterColumn>
         <RightbarColumn inert={drawerOpen} windowsSidebarWidth={windowsTitlebar ? cols.sidebar : undefined}>
@@ -351,6 +375,7 @@ export function AppFrame({
       )}
       {/* The collapsed rail is fixed-width: no resize handle while closed. */}
       {!drawer && !centeredSidebar && !sidebarCollapsed && <DragHandle side="sidebar" left={cols.sidebar} onStart={onSidebarStart} onDrag={onSidebarDrag} onEnd={onDragEnd} />}
+      {cols.leftbar > 0 && <DragHandle side="leftbar" left={cols.sidebar + cols.leftbar} onStart={onLeftbarStart} onDrag={onLeftbarDrag} onEnd={onDragEnd} />}
       {layoutInfo.rightbarShown && !layoutInfo.rightbarFullscreen && normal.rightbar > 0 && (
         <DragHandle side="rightbar" left={viewport - normal.rightbar} onStart={onRightbarStart} onDrag={onRightbarDrag} onEnd={onDragEnd} />
       )}

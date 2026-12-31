@@ -18,6 +18,20 @@ export interface LanServiceViewState {
 }
 
 /**
+ * Whether the observed listener and firewall state has not yet reached the
+ * desired remote mode.
+ * @param status - Last observed remote-service status.
+ * @returns true while the main process is still applying the desired state.
+ */
+export function isLanServiceApplying(status: DesktopLanServiceStatus): boolean {
+  const firewall = status.firewall
+  const firewallRequired = firewall.kind === 'managed' && !firewall.enabled
+  return status.remoteMode
+    ? !status.listening || firewallRequired
+    : status.listening || (firewall.kind === 'managed' && firewall.exists)
+}
+
+/**
  * Owns the remote-service panel snapshot and serializes bridge operations.
  * One instance per plugin activation keeps the last status available when the
  * panel remounts after a tab switch, then refreshes it in place.

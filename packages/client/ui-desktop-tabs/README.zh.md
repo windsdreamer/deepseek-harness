@@ -29,7 +29,7 @@ kind: "package-reference"
 
 **远程服务** 页通过 Desktop preload 桥工作。主进程持有开关的期望状态，并请求当前 Desktop Host 在本机局域网 IPv4 的 3080 端口增加一个监听器。本地和局域网客户端因此共用同一个 Host、Session 存储和 Workspace 注册表；关闭远程模式只关闭局域网监听。在 Windows 上，主进程检测 Windows 防火墙规则，只有需要时才通过隐藏的辅助进程准备规则；在 macOS 上，主进程不创建防火墙规则，只以只读方式读取系统应用防火墙的全局状态。不支持的平台会拒绝远程模式并显示本地化错误提示。无需独立的管理后台或计划任务。普通 Web 页面（包括通过局域网打开的 DSH）不显示页签条或桥。
 
-局域网连接排在前两个固定页签之后。每个打开的局域网页签用彩色圆点显示连接状态，离线时标签文字变红。**+** 按钮打开本地管理页，可添加地址或登录链接、命名或重命名页签、打开连接和删除连接。每个打开的远端主机使用独立的 Electron webview；切换页签时保留所有 guest，只隐藏非当前项。原 DSH 应用仍在下面，其会话和侧栏状态不会被替换。
+每个页签在标签左侧用彩色圆点显示状态：绿色在线，黄色闪烁表示正在连接或应用更改，红色离线。**当前客户端** 页签跟随浏览器连接状态，**远程服务** 页签跟随局域网监听和防火墙状态，每个打开的局域网页签在离线时标签文字变红。局域网连接排在前两个固定页签之后。**+** 按钮打开本地管理页，可添加地址或登录链接、命名或重命名页签、打开连接和删除连接。每个打开的远端主机使用独立的 Electron webview；切换页签时保留所有 guest，只隐藏非当前项。原 DSH 应用仍在下面，其会话和侧栏状态不会被替换。
 
 连接名称、归一化地址、打开页签集合以及已关闭但仍保存的连接会写入本地浏览器存储。登录链接中的 token 只保存在插件实例的内存中，客户端重启后清除。登录 Cookie 保存在按主机隔离的持久 guest 分区中，因此后续打开时可复用已登录会话，无需保存 token。
 
@@ -38,7 +38,7 @@ kind: "package-reference"
 <a id="understand-the-implementation"></a>
 ## 理解实现
 
-只有桌面预加载暴露 `dshDesktop.lanService` 时插件才激活。它注册 `desktopTabs` 文案命名空间、根作用域 `main` slot 的本地 `lan-service`、`lan-connections` 和占位 `lan-client` 键、根作用域 `shell.header` slot 的 `DesktopTabs`，以及根作用域 `shell.overlay` 列表的 `desktop-lan-clients` 项。Node 入口为空实现。
+只有桌面预加载暴露 `dshDesktop.lanService` 时插件才激活。它注册 `desktopTabs` 文案命名空间、根作用域 `main` slot 的本地 `lan-service`、`lan-connections` 和占位 `lan-client` 键、根作用域 `shell.header` slot 的 `DesktopTabs`，以及根作用域 `shell.overlay` 列表的 `desktop-lan-clients` 项。`shell.header` 注册同时声明根作用域的 `desktop.tabs.leading` 列表 slot，其中条目渲染在页签条左侧、固定的“当前客户端”和“远程服务”页签之前。Node 入口为空实现。
 
 -----
 

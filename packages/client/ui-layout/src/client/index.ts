@@ -66,6 +66,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
      */
     'sidebar': { kind: 'single'; scope: 'root'; owner: SidebarOwnerProps }
     /**
+     * The left auxiliary column between the navigation sidebar and the center:
+     * a track the center makes room for, or nothing. OCCUPIED by one surface
+     * that renders its own content, header, close control, and reopen entry.
+     *
+     * Whether the column is shown is the occupant's own recorded business: it
+     * reports visibility through `ctx.layout.openLeftbar()` / `closeLeftbar()`,
+     * and the frame sizes the track and places the resize handle from that.
+     * The occupant receives the resolved width, frame width, and whether the
+     * normal column fits; an unoccupied frame reserves no track, handle, or
+     * width.
+     */
+    'leftbar': { kind: 'single'; scope: 'root'; owner: LeftbarOwnerProps }
+    /**
      * Central panel selected by sidebar entry id. The reserved `conversation`
      * key hosts the Conversation; other keys receive no Session binding.
      */
@@ -85,14 +98,14 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
      */
     'rightbar': { kind: 'single'; scope: 'root'; owner: RightbarOwnerProps }
     /**
-     * Full-width header above all three columns. Its rendered height reduces
+     * Full-width header above every column. Its rendered height reduces
      * the columns' available height; empty content reserves no space. The
      * occupant owns its height, visibility, and controls, receives no Session
      * binding, and remains mounted across main-panel navigation.
      */
     'shell.header': { kind: 'single'; scope: 'root' }
     /**
-     * Full-width bottom content below all three columns. Its rendered height
+     * Full-width bottom content below every column. Its rendered height
      * reduces the columns' available height; empty content reserves no space.
      * The occupant owns its height, visibility, and controls. It receives no
      * Session binding and remains mounted across main-panel navigation.
@@ -159,6 +172,16 @@ export interface RightbarOwnerProps {
   canShow: boolean
 }
 
+/** Left auxiliary column owner share: resolved normal geometry and opening eligibility. */
+export interface LeftbarOwnerProps {
+  /** Resolved normal column width in px, not the saved preference; zero if it cannot fit. */
+  width: number
+  /** Current frame width in px. */
+  viewportWidth: number
+  /** Whether the column can fit beside the sidebar and the protected center width. */
+  canShow: boolean
+}
+
 /** Required services (cordis fiber inject — the loader passes all module exports as an object plugin). */
 export const inject = ['slots', 'theme', 'locale', 'shortcuts']
 
@@ -200,6 +223,10 @@ export function apply(ctx: ClientContext): void {
       getSnapshot: () => ctx.slots.entries('sidebar').length > 0,
       subscribe: listener => ctx.slots.subscribe('sidebar', listener),
     }
+    const leftbarOccupied: HostObservable<boolean> = {
+      getSnapshot: () => ctx.slots.entries('leftbar').length > 0,
+      subscribe: listener => ctx.slots.subscribe('leftbar', listener),
+    }
     const layout = new LayoutController(instance.actions, id =>
       ctx.slots.entries('main').some(entry => entry.options.key === id), panelInfo)
     const disposePanelInfo = ctx.slots.provideRoot({ hooks: { panelInfo: layout.panelInfo } })
@@ -209,6 +236,7 @@ export function apply(ctx: ClientContext): void {
       locale: 'common',
       children: {
         'sidebar': { kind: 'single', scope: 'root' },
+        'leftbar': { kind: 'single', scope: 'root' },
         'main': { kind: 'keyed', scope: 'root' },
         'rightbar': { kind: 'single', scope: 'root' },
         'shell.header': { kind: 'single', scope: 'root' },
@@ -217,7 +245,7 @@ export function apply(ctx: ClientContext): void {
         'shell.leading': { kind: 'single', scope: 'root' },
       },
       store,
-      inject: (): AppFrameInjected => ({ hooks: { foldedLandscape, sidebarOccupied } }),
+      inject: (): AppFrameInjected => ({ hooks: { foldedLandscape, sidebarOccupied, leftbarOccupied } }),
     }, AppFrame)
     const disposeShortcut = ctx.shortcuts.register({
       id: 'sidebar.left.toggle' as ShortcutCommandId, label: () => t('toggle'), aliases: ['sidebar', 'toggle left sidebar'],

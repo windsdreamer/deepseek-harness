@@ -8,6 +8,8 @@ describe('Client Cordis inspect catalog', () => {
         'selectPanel(panelId: MainPanelId | null): void',
         'beginNavigation(): AbortSignal',
         'toggleSidebar(): void',
+        'openLeftbar(): void',
+        'closeLeftbar(): void',
         'openRightbar(track: boolean, fullscreen: boolean, instant?: boolean): void',
         'closeRightbar(instant?: boolean): void',
       ])

@@ -10,6 +10,9 @@ function fakePanels(): PanelActions {
     setSidebar: vi.fn(),
     toggleSidebar: vi.fn(),
     setViewportWidth: vi.fn(),
+    setLeftbar: vi.fn(),
+    openLeftbar: vi.fn(),
+    closeLeftbar: vi.fn(),
     setRightbar: vi.fn(),
     openRightbar: vi.fn(),
     closeRightbar: vi.fn(),
@@ -17,6 +20,17 @@ function fakePanels(): PanelActions {
 }
 
 describe('LayoutController', () => {
+  it('forwards left auxiliary column reports to the constructor-supplied actions', () => {
+    const panels = fakePanels()
+    const service = new LayoutController(panels, () => true, createSnapshotStore({ activePanelId: null }))
+
+    service.openLeftbar()
+    service.closeLeftbar()
+
+    expect(panels.openLeftbar).toHaveBeenCalledTimes(1)
+    expect(panels.closeLeftbar).toHaveBeenCalledTimes(1)
+  })
+
   it('forwards right column transitions to the constructor-supplied actions', () => {
     const panels = fakePanels()
     const service = new LayoutController(panels, () => true, createSnapshotStore({ activePanelId: null }))

@@ -15,6 +15,8 @@ describe('createLayoutStore', () => {
       panelInfo: { activePanelId: null },
       layoutInfo: {
         sidebar: 280,
+        leftbar: 320,
+        leftbarShown: false,
         viewportWidth: 1920,
         narrowExpanded: false,
         rightbar: null,
@@ -43,6 +45,19 @@ describe('createLayoutStore', () => {
     expect(store.getSnapshot().layoutInfo.sidebar).toBe(264)
     actions.setSidebar(9999)
     expect(store.getSnapshot().layoutInfo.sidebar).toBe(420)
+  })
+
+  it('keeps the left auxiliary column width preference across open and close', () => {
+    const { store, actions } = createLayoutStore().create()
+    expect(store.getSnapshot().layoutInfo).toMatchObject({ leftbar: 320, leftbarShown: false })
+    actions.openLeftbar()
+    expect(store.getSnapshot().layoutInfo.leftbarShown).toBe(true)
+    actions.setLeftbar(1)
+    expect(store.getSnapshot().layoutInfo.leftbar).toBe(260)
+    actions.setLeftbar(9999)
+    expect(store.getSnapshot().layoutInfo.leftbar).toBe(480)
+    actions.closeLeftbar()
+    expect(store.getSnapshot().layoutInfo).toMatchObject({ leftbar: 480, leftbarShown: false })
   })
 
   it('toggles the wide sidebar between closed and default width', () => {
@@ -80,23 +95,23 @@ describe('createLayoutStore', () => {
 
 describe('saved widths', () => {
   const restored = (saved: unknown) => {
-    const { sidebar, rightbar } = createLayoutStore(saved).create().getSnapshot().layoutInfo
-    return { sidebar, rightbar }
+    const { sidebar, leftbar, rightbar } = createLayoutStore(saved).create().getSnapshot().layoutInfo
+    return { sidebar, leftbar, rightbar }
   }
 
   it('restores saved sidebar and right panel widths', () => {
-    expect(restored({ sidebar: 360, rightbar: 640 })).toEqual({ sidebar: 360, rightbar: 640 })
-    expect(restored({ sidebar: 300, rightbar: null })).toEqual({ sidebar: 300, rightbar: null })
+    expect(restored({ sidebar: 360, leftbar: 340, rightbar: 640 })).toEqual({ sidebar: 360, leftbar: 340, rightbar: 640 })
+    expect(restored({ sidebar: 300, rightbar: null })).toEqual({ sidebar: 300, leftbar: 320, rightbar: null })
   })
 
   it('clamps saved widths into their drag ranges and leaves the right ceiling to the frame', () => {
-    expect(restored({ sidebar: 1, rightbar: 1 })).toEqual({ sidebar: 264, rightbar: 300 })
-    expect(restored({ sidebar: 9999, rightbar: 2400.4 })).toEqual({ sidebar: 420, rightbar: 2400 })
+    expect(restored({ sidebar: 1, leftbar: 1, rightbar: 1 })).toEqual({ sidebar: 264, leftbar: 260, rightbar: 300 })
+    expect(restored({ sidebar: 9999, leftbar: 9999, rightbar: 2400.4 })).toEqual({ sidebar: 420, leftbar: 480, rightbar: 2400 })
   })
 
   it('reopens a saved closed sidebar at the default width', () => {
-    expect(restored({ sidebar: 0, rightbar: 640 })).toEqual({ sidebar: 280, rightbar: 640 })
-    expect(restored({ sidebar: -40, rightbar: 640 })).toEqual({ sidebar: 280, rightbar: 640 })
+    expect(restored({ sidebar: 0, rightbar: 640 })).toEqual({ sidebar: 280, leftbar: 320, rightbar: 640 })
+    expect(restored({ sidebar: -40, rightbar: 640 })).toEqual({ sidebar: 280, leftbar: 320, rightbar: 640 })
   })
 
   it.each([
@@ -104,12 +119,12 @@ describe('saved widths', () => {
     { sidebar: '360', rightbar: '640' },
     { sidebar: Number.NaN, rightbar: Number.POSITIVE_INFINITY },
   ])('keeps the defaults for invalid saved members: %j', (saved) => {
-    expect(restored(saved)).toEqual({ sidebar: 280, rightbar: null })
+    expect(restored(saved)).toEqual({ sidebar: 280, leftbar: 320, rightbar: null })
   })
 
   it('restores each valid member independently', () => {
-    expect(restored({ sidebar: 'wide', rightbar: 640 })).toEqual({ sidebar: 280, rightbar: 640 })
-    expect(restored({ sidebar: 360, rightbar: false })).toEqual({ sidebar: 360, rightbar: null })
+    expect(restored({ sidebar: 'wide', leftbar: 340, rightbar: 640 })).toEqual({ sidebar: 280, leftbar: 340, rightbar: 640 })
+    expect(restored({ sidebar: 360, leftbar: false, rightbar: false })).toEqual({ sidebar: 360, leftbar: 320, rightbar: null })
   })
 
   it('saves only width changes until disposed', () => {
@@ -124,17 +139,19 @@ describe('saved widths', () => {
     instance.actions.closeRightbar()
     expect(set).not.toHaveBeenCalled()
     instance.actions.setSidebar(400)
-    expect(target.getSnapshot()).toEqual({ sidebar: 400, rightbar: 640 })
+    expect(target.getSnapshot()).toEqual({ sidebar: 400, leftbar: 320, rightbar: 640 })
     instance.actions.setRightbar(700)
-    expect(target.getSnapshot()).toEqual({ sidebar: 400, rightbar: 700 })
+    expect(target.getSnapshot()).toEqual({ sidebar: 400, leftbar: 320, rightbar: 700 })
     instance.actions.setSidebar(400)
     expect(set).toHaveBeenCalledTimes(2)
+    instance.actions.setLeftbar(340)
+    expect(target.getSnapshot()).toEqual({ sidebar: 400, leftbar: 340, rightbar: 700 })
     instance.actions.toggleSidebar()
-    expect(target.getSnapshot()).toEqual({ sidebar: 0, rightbar: 700 })
+    expect(target.getSnapshot()).toEqual({ sidebar: 0, leftbar: 340, rightbar: 700 })
     stop()
     instance.actions.setRightbar(500)
-    expect(set).toHaveBeenCalledTimes(3)
-    expect(target.getSnapshot()).toEqual({ sidebar: 0, rightbar: 700 })
+    expect(set).toHaveBeenCalledTimes(4)
+    expect(target.getSnapshot()).toEqual({ sidebar: 0, leftbar: 340, rightbar: 700 })
   })
 
   it('leaves the first-open right panel default unsaved until the width changes again', () => {
@@ -147,9 +164,9 @@ describe('saved widths', () => {
     expect(instance.getSnapshot().layoutInfo.rightbar).toBe(720)
     expect(set).not.toHaveBeenCalled()
     instance.actions.setSidebar(400)
-    expect(target.getSnapshot()).toEqual({ sidebar: 400, rightbar: null })
+    expect(target.getSnapshot()).toEqual({ sidebar: 400, leftbar: 320, rightbar: null })
     instance.actions.setRightbar(800)
-    expect(target.getSnapshot()).toEqual({ sidebar: 400, rightbar: 800 })
+    expect(target.getSnapshot()).toEqual({ sidebar: 400, leftbar: 320, rightbar: 800 })
   })
 })
 

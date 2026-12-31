@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Abas da área de trabalho",
+    "description": "Adiciona abas no nível do cliente no DSH Desktop para alternar entre o cliente atual, os controles locais do serviço remoto e os clientes DSH da LAN nomeados."
+  }
+}
