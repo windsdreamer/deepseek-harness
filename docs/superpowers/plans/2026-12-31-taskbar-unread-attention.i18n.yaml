@@ -1,0 +1,22 @@
+# Bilingual-pair consistency record for 2026-12-31-taskbar-unread-attention.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/superpowers/plans/2026-12-31-taskbar-unread-attention.md
+/taskbar-unread-attention-implementation-plan:
+  en: 6791e325d94c354e
+  zh: 4607e331d8f70287
+/taskbar-unread-attention-implementation-plan/global-constraints:
+  en: 14ceb400e9735aa6
+  zh: 494b09eb1f820f5c
+/taskbar-unread-attention-implementation-plan/global-constraints/task-1-main-process-task-attention-controller:
+  en: 050b5c12d0483ec7
+  zh: c3a97e74267e59ad
+/taskbar-unread-attention-implementation-plan/global-constraints/task-2-unread-tray-bitmap-tray-switching-and-packaging:
+  en: 018bf5248549b381
+  zh: 9a4e99ce2cb89728
+/taskbar-unread-attention-implementation-plan/global-constraints/task-3-preload-ipc-bridge-and-main-process-wiring:
+  en: a7762cb5e28f4ea6
+  zh: a07e54af1e61647e
+/taskbar-unread-attention-implementation-plan/global-constraints/task-4-task-overview-bridge-reporting-documentation-and-final-checks:
+  en: 8faba66fb1634242
+  zh: b8cc50509e4c588b
