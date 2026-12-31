@@ -20,7 +20,7 @@ export interface DesktopElectronBuilderConfig {
     readonly dshBuildDirty?: boolean
   }
   readonly asarUnpack: readonly string[]
-  readonly extraResources: readonly { readonly from: string, readonly to: 'runtime' | 'icon.png' | 'tray.ico' }[]
+  readonly extraResources: readonly { readonly from: string, readonly to: 'runtime' | 'icon.png' | 'tray.ico' | 'tray-unread.ico' }[]
   readonly mac: {
     readonly extendInfo: {
       readonly CFBundleLocalizations: readonly string[]

@@ -107,6 +107,12 @@ describe('installer preparation preserves application dependencies', () => {
       } else {
         expect(trayIcon).toBeUndefined()
       }
+      const unreadTrayIcon = config.extraResources.find(resource => resource.to === 'tray-unread.ico')
+      if (platform === 'win32') {
+        expect(readFileSync(unreadTrayIcon!.from)).toEqual(readFileSync(new URL('../resources/tray-unread-windows.ico', import.meta.url)))
+      } else {
+        expect(unreadTrayIcon).toBeUndefined()
+      }
       const packager = new Packager({ projectDir: tmpdir() })
       // A foreign source-build target avoids rebuilding modules; the real dependency ownership decision still runs.
       Object.defineProperties(packager, {

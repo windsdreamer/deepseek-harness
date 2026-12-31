@@ -4,8 +4,9 @@
  * The tray shows the icon at 16 logical pixels, so Windows picks one of the
  * bundled bitmaps by display scale. Each size is rasterized from the vector
  * source separately instead of downscaling one large bitmap, which keeps edges
- * crisp at every scale. The committed `resources/tray-windows.ico` is the output;
- * rerun `pnpm run render:tray-icon` in `apps/desktop` after changing the vector source.
+ * crisp at every scale. The committed `resources/tray-windows.ico` and
+ * `resources/tray-unread-windows.ico` are the outputs; rerun
+ * `pnpm run render:tray-icon` in `apps/desktop` after changing the vector source.
  */
 
 import { readFile, writeFile } from 'node:fs/promises'
@@ -20,6 +21,7 @@ export const TRAY_ICON_SIZES = [16, 20, 24, 32, 40, 48, 64] as const
 export const TRAY_ICON_PATHS = {
   source: fileURLToPath(new URL('../resources/icon-windows.svg', import.meta.url)),
   output: fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)),
+  unreadOutput: fileURLToPath(new URL('../resources/tray-unread-windows.ico', import.meta.url)),
 } as const
 
 /** Coordinate space of the vector source; sharp's SVG density is scaled against it. */
@@ -109,15 +111,33 @@ export async function renderTrayIconEntries(svg: Buffer, sizes: readonly number[
   })))
 }
 
+/**
+ * Rasterize the same tray icon with a red unread marker in its upper-right corner.
+ * @param svg - SVG document with a 1024-unit square viewBox and a `tray-glyph` group.
+ * @param sizes - Bitmap edges to render.
+ * @returns PNG entries in the given order.
+ */
+export async function renderTrayUnreadIconEntries(svg: Buffer, sizes: readonly number[] = TRAY_ICON_SIZES): Promise<IcoEntry[]> {
+  const entries = await renderTrayIconEntries(svg, sizes)
+  return Promise.all(entries.map(async (entry) => {
+    const size = entry.size
+    const marker = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size * 0.765}" cy="${size * 0.235}" r="${size * 0.19}" fill="#e5484d" stroke="#ffffff" stroke-width="${size * 0.07}"/></svg>`)
+    return { size, png: await sharp(entry.png).composite([{ input: marker }]).png().toBuffer() }
+  }))
+}
+
 function pngDimensions(png: Buffer): { width: number; height: number } {
   if (png.length < 24 || !png.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) throw new Error('tray icon: bitmap is not a PNG stream')
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
 }
 
 async function main(): Promise<void> {
-  const entries = await renderTrayIconEntries(await readFile(TRAY_ICON_PATHS.source))
+  const source = await readFile(TRAY_ICON_PATHS.source)
+  const entries = await renderTrayIconEntries(source)
   await writeFile(TRAY_ICON_PATHS.output, packIco(entries))
-  console.info(`tray icon: wrote ${TRAY_ICON_PATHS.output} with ${entries.map(entry => String(entry.size)).join(', ')} px bitmaps`)
+  const unreadEntries = await renderTrayUnreadIconEntries(source)
+  await writeFile(TRAY_ICON_PATHS.unreadOutput, packIco(unreadEntries))
+  console.info(`tray icon: wrote ${TRAY_ICON_PATHS.output} and ${TRAY_ICON_PATHS.unreadOutput}`)
 }
 
 if (process.argv[1] !== undefined && import.meta.filename === resolve(process.argv[1])) await main()

@@ -9,6 +9,7 @@ const native = await vi.hoisted(async () => {
   class FakeTray extends EventEmitter {
     readonly setToolTip = vi.fn()
     readonly setContextMenu = vi.fn()
+    readonly setImage = vi.fn()
     readonly destroy = vi.fn()
     constructor(readonly image: unknown) { super(); trays.push(this) }
   }
@@ -31,7 +32,8 @@ function setup(locale = 'en') {
   let current = resolveDesktopLocale(locale)
   const open = vi.fn()
   const quit = vi.fn()
-  const tray = new DesktopTray({ iconPath: 'C:/app/resources/tray.ico', locale: () => current, open, quit })
+  const tray = new DesktopTray({ iconPath: 'C:/app/resources/tray.ico', unreadIconPath: 'C:/app/resources/tray-unread.ico',
+    locale: () => current, open, quit })
   return { tray, open, quit, native: native.trays[0]!, setLocale: (next: string) => { current = resolveDesktopLocale(next) } }
 }
 
@@ -42,6 +44,7 @@ function labels(menu: MenuItemConstructorOptions[]): (string | undefined)[] {
 it('shows the application icon with its name as the tooltip and an Open / Quit menu', () => {
   const f = setup()
   expect(native.createFromPath).toHaveBeenCalledWith('C:/app/resources/tray.ico')
+  expect(native.createFromPath).toHaveBeenCalledWith('C:/app/resources/tray-unread.ico')
   expect(f.native.image).toEqual({ path: 'C:/app/resources/tray.ico' })
   expect(f.native.setToolTip).toHaveBeenCalledWith('DeepSeek Harness')
   expect(labels(native.menus[0]!)).toEqual(['Open DeepSeek Harness', 'separator', 'Quit DeepSeek Harness'])
@@ -69,4 +72,18 @@ it('relabels the menu in the current locale and ignores relabel after disposal',
   expect(f.native.destroy).toHaveBeenCalledOnce()
   f.tray.relabel()
   expect(native.menus).toHaveLength(2)
+})
+
+it('switches to the unread icon and back without changing the menu or tooltip', () => {
+  const f = setup()
+  const tooltips = f.native.setToolTip.mock.calls.length
+  const menus = native.menus.length
+  f.tray.setUnread(true)
+  expect(f.native.setImage).toHaveBeenLastCalledWith({ path: 'C:/app/resources/tray-unread.ico' })
+  f.tray.setUnread(true)
+  expect(f.native.setImage).toHaveBeenCalledTimes(1)
+  f.tray.setUnread(false)
+  expect(f.native.setImage).toHaveBeenLastCalledWith({ path: 'C:/app/resources/tray.ico' })
+  expect(f.native.setToolTip).toHaveBeenCalledTimes(tooltips)
+  expect(native.menus).toHaveLength(menus)
 })

@@ -40,4 +40,14 @@ describe('tray icon packaging', () => {
     expect(entries.map(entry => entry.size)).toEqual([...TRAY_ICON_SIZES])
     for (const entry of entries) expect(entry.png.length).toBeGreaterThan(100)
   })
+
+  it('ships an unread variant of each tray bitmap', () => {
+    const normal = unpackIco(readFileSync(TRAY_ICON_PATHS.output))
+    const unread = unpackIco(readFileSync(TRAY_ICON_PATHS.unreadOutput))
+    expect(unread.map(entry => entry.size)).toEqual([...TRAY_ICON_SIZES])
+    for (const [index, entry] of unread.entries()) {
+      expect(entry.png.length).toBeGreaterThan(100)
+      expect(entry.png.equals(normal[index]!.png)).toBe(false)
+    }
+  })
 })
