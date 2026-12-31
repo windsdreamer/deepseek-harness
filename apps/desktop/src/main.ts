@@ -75,6 +75,7 @@ import { DesktopUpdateOverlays } from './update-overlay.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { hasLinuxTrayHost, hasLinuxTrayItem } from './linux-tray.ts'
 import { DesktopTray } from './tray.ts'
+import { DesktopTaskAttention } from './task-attention.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
 
 let appImageWork = Promise.resolve()
@@ -496,6 +497,7 @@ async function main(): Promise<void> {
   let mandatoryUI: DesktopMandatoryUpdateWindow | undefined
   let policyAuth: DesktopPolicyTestAuth | undefined
   let tray: DesktopTray | undefined
+  const taskAttention = new DesktopTaskAttention(() => mainWindow, () => tray)
   /**
    * The operating system is ending the session: the quit skips its confirmation. Windows sets it
    * on the definitive session-end message. macOS sets it on the power-off notification, which
@@ -925,6 +927,12 @@ async function main(): Promise<void> {
     }
     if (typeof message !== 'string') throw new Error('dsh desktop: startup failure must be text')
     reportFatal(new Error(message), 'web-boot')
+  })
+
+  ipcMain.handle(DESKTOP_IPC.taskAttentionCompletedUnread, (event, count: unknown) => {
+    assertProductSender(event)
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return
+    taskAttention.setCompletedUnread(count)
   })
 
   ipcMain.handle(DESKTOP_IPC.browserAcquire, (event, workspace: unknown) => {
@@ -1422,11 +1430,14 @@ async function main(): Promise<void> {
   }
   refreshApplicationMenu()
   const trayIconPath = development ? join(app.getAppPath(), 'resources', 'tray-windows.ico') : join(process.resourcesPath, 'tray.ico')
+  const trayUnreadIconPath = development ? join(app.getAppPath(), 'resources', 'tray-unread-windows.ico') : join(process.resourcesPath, 'tray-unread.ico')
   const createDesktopTray = (): void => {
     // The tray is the way back to a hidden window; without it, relaunching the application still focuses it.
     try {
-      tray = new DesktopTray({ iconPath: process.platform === 'linux' ? applicationIconPath : trayIconPath, locale: currentDesktopLocale,
+      tray = new DesktopTray({ iconPath: process.platform === 'linux' ? applicationIconPath : trayIconPath,
+        ...(process.platform === 'win32' ? { unreadIconPath: trayUnreadIconPath } : {}), locale: currentDesktopLocale,
         open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
+      taskAttention.syncTray()
     } catch (error) { console.warn('desktop tray: unavailable', error) }
   }
   if (process.platform === 'win32' || (process.platform === 'linux' && desktopSettings.linuxTrayEnabled && await hasLinuxTrayHost())) createDesktopTray()
@@ -1573,6 +1584,7 @@ async function main(): Promise<void> {
     browserGuests.bind(window, (guest, name) => shortcuts.attachGuest(window, guest, name))
     shortcuts.attach(window)
     window.on('focus', automaticCheck)
+    window.on('focus', () => { taskAttention.windowFocus() })
     // Linux separates the caption button from compositor close requests.
     if (process.platform === 'linux') bindLinuxClose(window, () => false)
     else window.on('close', (event) => {

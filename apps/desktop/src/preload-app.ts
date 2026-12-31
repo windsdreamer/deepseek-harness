@@ -76,6 +76,9 @@ function createProductApi(): DshDesktopProductApi {
       },
     },
     textures: createSharedTextureClientExport(ipcRenderer),
+    taskAttention: {
+      setCompletedUnread: count => ipcRenderer.invoke(DESKTOP_IPC.taskAttentionCompletedUnread, count) as Promise<void>,
+    },
     updates: {
       channels: {
         get: () => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelGet) as Promise<DesktopChannelState>,

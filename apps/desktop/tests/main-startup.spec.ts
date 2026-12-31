@@ -113,6 +113,7 @@ const harness = await vi.hoisted(async () => {
     readonly show = vi.fn(() => { this.shown.resolve() })
     readonly hide = vi.fn()
     readonly focus = vi.fn()
+    readonly flashFrame = vi.fn()
     readonly moveTop = vi.fn()
     readonly setAlwaysOnTop = vi.fn()
     readonly restore = vi.fn()
@@ -231,6 +232,7 @@ const harness = await vi.hoisted(async () => {
   class FakeTray extends EventEmitter {
     readonly setToolTip = vi.fn()
     readonly setContextMenu = vi.fn()
+    readonly setImage = vi.fn()
     readonly destroy = vi.fn()
     constructor(readonly image: unknown) { super(); trays.push(this) }
   }
@@ -2054,6 +2056,23 @@ describe('desktop main startup', () => {
     const relabels = harness.trays[0]!.setContextMenu.mock.calls.length
     harness.ipcOn.mock.calls.find(call => call[0] === DESKTOP_IPC.localeChanged)![1]({ sender: window.webContents, senderFrame: window.webContents.mainFrame }, 'zh')
     expect(harness.trays[0]!.setContextMenu.mock.calls.length).toBe(relabels + 1)
+  })
+
+  it('drives taskbar flashing and the unread tray icon from completed task unread counts', async () => {
+    await readyWorkspace()
+    const window = harness.windows[0]!
+    const tray = harness.trays[0]!
+    window.focused = false
+    invoke(DESKTOP_IPC.taskAttentionCompletedUnread, 'app', 1)
+    expect(window.flashFrame).toHaveBeenLastCalledWith(true)
+    expect(tray.setImage.mock.lastCall?.[0]).toMatchObject({ path: join('desktop-test-resources', 'tray-unread.ico') })
+    window.focused = true
+    window.emit('focus')
+    expect(window.flashFrame).toHaveBeenLastCalledWith(false)
+    expect(tray.setImage).toHaveBeenCalledTimes(1)
+    invoke(DESKTOP_IPC.taskAttentionCompletedUnread, 'app', 0)
+    expect(tray.setImage.mock.lastCall?.[0]).toMatchObject({ path: join('desktop-test-resources', 'tray.ico') })
+    expect(() => invoke(DESKTOP_IPC.taskAttentionCompletedUnread, 'shell', 1)).toThrow('unowned renderer')
   })
 
   it('cancels a pending Linux close when a second launch activates the mandatory update', async () => {

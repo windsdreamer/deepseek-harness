@@ -50,6 +50,7 @@ export const DESKTOP_IPC = {
   nativeThemeSet: 'dsh-desktop:native-theme-set',
   windowFullscreen: 'dsh-desktop:window-fullscreen',
   windowsAppearance: 'dsh-desktop:windows-appearance',
+  taskAttentionCompletedUnread: 'dsh-desktop:task-attention-completed-unread',
   linuxMaximized: 'dsh-desktop:linux-maximized',
   linuxCaption: 'dsh-desktop:linux-caption',
   windowsMenu: 'dsh-desktop:windows-menu',
@@ -101,6 +102,16 @@ export interface DesktopUpdatePresentation {
   readonly configurationError?: DesktopChannelState['error']
 }
 
+/** Completed-task reminders presented by the Windows taskbar and tray. */
+export interface DesktopTaskAttentionBridge {
+  /**
+   * Sync the number of unread completed tasks.
+   * @param count - Non-negative safe integer owned by the task overview.
+   * @returns completion when main has updated its native attention state.
+   */
+  setCompletedUnread(count: number): Promise<void>
+}
+
 /** Product documents cannot supply update versions, package URLs, or installation authorization. */
 export interface DshDesktopProductApi {
   readonly fileActions: DesktopFileActions
@@ -120,6 +131,7 @@ export interface DshDesktopProductApi {
    * forwarding consumes it for the document's whole life, so plugins use frame forwarding instead.
    */
   readonly textures: SharedTextureClientExport
+  readonly taskAttention: DesktopTaskAttentionBridge
   readonly updates: {
     readonly channels: DesktopChannelBridge
     status(): Promise<DesktopUpdatePresentation>
