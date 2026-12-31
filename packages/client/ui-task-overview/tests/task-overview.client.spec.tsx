@@ -48,6 +48,12 @@ function task(id: string, sessionId: string, turn: number, title: string, status
   return { ...base, id, sessionId, turn, title, status, sessionTitle, completedAt }
 }
 
+function installDesktopBridge() {
+  const setCompletedUnread = vi.fn(async (_count: number) => {})
+  Object.defineProperty(window, 'dshDesktop', { configurable: true, value: { taskAttention: { setCompletedUnread } } })
+  return setCompletedUnread
+}
+
 function createClient(initialTasks: Task[]) {
   let current = initialTasks
   const fetchMock = vi.fn(async () => ({
@@ -110,9 +116,11 @@ describe('task overview Client', () => {
   afterEach(() => {
     cleanup()
     localStorage.clear()
+    Reflect.deleteProperty(window, 'dshDesktop')
   })
 
   it('shows a completion toast and opens its session when clicked', async () => {
+    const setCompletedUnread = installDesktopBridge()
     const client = createClient([task('s1:1', 's1', 1, 'Root task', 'running', 'Root Session')])
     const entry = client.entries.find(item => item.options.name === 'shell.overlay')
     if (entry === undefined) throw new Error('toast entry was not registered')
@@ -124,13 +132,16 @@ describe('task overview Client', () => {
     await waitFor(() => {
       expect(view.container.textContent).toContain('toast.completed:Root task')
     }, { timeout: 3000 })
+    expect(setCompletedUnread.mock.calls.map(([count]) => count)).toEqual([0, 1])
     fireEvent.click(view.container.querySelector<HTMLButtonElement>('.lto-toastMain')!)
     await waitFor(() => { expect(client.openSession).toHaveBeenCalledWith('s1') })
     await waitFor(() => { expect(view.container.textContent).not.toContain('toast.completed:Root task') })
+    expect(setCompletedUnread.mock.calls.map(([count]) => count)).toEqual([0, 1, 0])
     client.dispose()
   })
 
   it('clears a completed alert and toast when the same session starts a new task', async () => {
+    const setCompletedUnread = installDesktopBridge()
     const client = createClient([task('s1:1', 's1', 1, 'First task', 'running', 'Root Session')])
     const lights = client.entries.find(item => item.options.name === 'desktop.tabs.leading')
     const toasts = client.entries.find(item => item.options.name === 'shell.overlay')
@@ -155,6 +166,7 @@ describe('task overview Client', () => {
       expect(lightsView.container.querySelector('.lto-lightRunning.lto-lightOn')).not.toBeNull()
       expect(toastView.container.textContent).not.toContain('toast.completed:First task')
     }, { timeout: 3000 })
+    expect(setCompletedUnread.mock.calls.map(([count]) => count)).toEqual([0, 1, 0])
     client.dispose()
   })
 

@@ -1609,8 +1609,22 @@ export function apply(ctx) {
             return () => { taskListeners.delete(listener) }
           },
         }
+        let reportedCompletedUnread = -1
+        const reportTaskAttention = () => {
+          const bridge = typeof window === 'undefined' ? undefined : window.dshDesktop?.taskAttention
+          if (bridge === undefined || typeof bridge.setCompletedUnread !== 'function') return
+          const count = [...taskSnapshot.alerts.values()].filter(kind => kind === 'completed').length
+          if (count === reportedCompletedUnread) return
+          reportedCompletedUnread = count
+          try {
+            void Promise.resolve(bridge.setCompletedUnread(count)).catch(() => {})
+          } catch {
+            // Native attention is best-effort and never changes task state.
+          }
+        }
         const publishTaskState = (patch) => {
           taskSnapshot = { ...taskSnapshot, ...patch }
+          reportTaskAttention()
           for (const listener of [...taskListeners]) listener()
         }
         let previousStatuses = new Map()
